@@ -114,3 +114,18 @@ test('a shared surname asks which player, unless one is clearly the star', async
   // Luka Doncic, not Luka Garza.
   assert.equal(players(validated(await say('Luka to the Jazz for Markkanen')))[0], 'LAL>UTA luka-doncic');
 });
+
+test('hard caps already in force block trades that would cross them', async () => {
+  const capped = Object.values(currentLeague.teams).filter((t) => t.hardCap);
+  assert.equal(capped.length, 25);
+  assert.deepEqual(
+    capped.filter((t) => t.hardCap === 'second').map((t) => t.id).sort(),
+    ['GSW', 'HOU', 'MIN', 'PHX'],
+  );
+
+  // Cleveland sits about $45K under its first-apron hard cap.
+  const turn = validated(await say('Sam Merrill to the Bulls for Isaac Okoro'));
+  assert.ok(turn.result.issues.some((i) => i.code === 'HARD_CAP' && i.teamId === 'CLE'), turn.reply);
+  // The same swap in salary going the other way is fine.
+  assert.equal(validated(await say('Sam Merrill to the Bulls for Zach Collins')).result.valid, true);
+});

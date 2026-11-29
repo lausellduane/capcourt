@@ -12,7 +12,8 @@ import type { League } from '../types.ts';
 //   December 15 or three months after signing, whichever is later. A few who
 //   re-signed with big raises are really held until January 15; only the ones
 //   listed in the script are marked that way.
-// - Hard caps: only those listed in the script. Other teams may be hard-capped.
+//
+// Hard caps and apron salaries are hand-kept in the script, from Spotrac's apron tracker.
 //
 // Draft picks (2027-2033) come from scripts/picks-2026-27.txt, condensed from
 // RealGM. Picks tied up in protections or swaps are marked conditional: the
@@ -28,6 +29,8 @@ export const currentLeague: League = {
       id: 'ATL',
       name: 'Atlanta Hawks',
       teamSalary: 198_503_800,
+      apronSalary: 199_865_774,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'jalen-johnson', name: 'Jalen Johnson', salary: 30_000_000 },
@@ -67,6 +70,8 @@ export const currentLeague: League = {
       id: 'BOS',
       name: 'Boston Celtics',
       teamSalary: 198_722_406,
+      apronSalary: 198_722_406,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'jayson-tatum', name: 'Jayson Tatum', salary: 58_456_566 },
@@ -108,6 +113,7 @@ export const currentLeague: League = {
       id: 'BKN',
       name: 'Brooklyn Nets',
       teamSalary: 160_105_139,
+      apronSalary: 160_056_358,
       rosterCount: 15,
       roster: [
         { id: 'michael-porter', name: 'Michael Porter Jr.', aliases: ['Michael Porter'], salary: 40_806_150 },
@@ -166,6 +172,8 @@ export const currentLeague: League = {
       id: 'CHI',
       name: 'Chicago Bulls',
       teamSalary: 164_314_296,
+      apronSalary: 168_296_457,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'josh-giddey', name: 'Josh Giddey', salary: 25_000_000 },
@@ -209,6 +217,8 @@ export const currentLeague: League = {
       id: 'CHA',
       name: 'Charlotte Hornets',
       teamSalary: 170_575_884,
+      apronSalary: 171_530_614,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'naz-reid', name: 'Naz Reid', salary: 23_275_862 },
@@ -268,6 +278,8 @@ export const currentLeague: League = {
       id: 'CLE',
       name: 'Cleveland Cavaliers',
       teamSalary: 208_969_955,
+      apronSalary: 208_969_955,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'donovan-mitchell', name: 'Donovan Mitchell', salary: 50_105_628 },
@@ -301,6 +313,8 @@ export const currentLeague: League = {
       id: 'DAL',
       name: 'Dallas Mavericks',
       teamSalary: 188_066_094,
+      apronSalary: 190_674_985,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'kyrie-irving', name: 'Kyrie Irving', salary: 39_491_282 },
@@ -336,6 +350,7 @@ export const currentLeague: League = {
       id: 'DEN',
       name: 'Denver Nuggets',
       teamSalary: 219_140_512,
+      apronSalary: 224_836_337,
       rosterCount: 14,
       roster: [
         { id: 'nikola-jokic', name: 'Nikola Jokic', aliases: ['Joker'], salary: 59_033_114 },
@@ -374,6 +389,8 @@ export const currentLeague: League = {
       id: 'DET',
       name: 'Detroit Pistons',
       teamSalary: 193_324_469,
+      apronSalary: 194_498_178,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'cade-cunningham', name: 'Cade Cunningham', salary: 50_105_628 },
@@ -417,6 +434,8 @@ export const currentLeague: League = {
       id: 'GSW',
       name: 'Golden State Warriors',
       teamSalary: 219_763_627,
+      apronSalary: 221_338_432,
+      hardCap: 'second',
       rosterCount: 15,
       roster: [
         { id: 'stephen-curry', name: 'Stephen Curry', aliases: ['Steph'], salary: 62_587_158 },
@@ -455,6 +474,8 @@ export const currentLeague: League = {
       id: 'HOU',
       name: 'Houston Rockets',
       teamSalary: 200_412_291,
+      apronSalary: 200_413_923,
+      hardCap: 'second',
       rosterCount: 14,
       roster: [
         { id: 'kevin-durant', name: 'Kevin Durant', aliases: ['KD'], salary: 43_902_439 },
@@ -492,6 +513,8 @@ export const currentLeague: League = {
       id: 'IND',
       name: 'Indiana Pacers',
       teamSalary: 203_715_395,
+      apronSalary: 206_779_934,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'tyrese-haliburton', name: 'Tyrese Haliburton', salary: 48_924_624 },
@@ -529,6 +552,8 @@ export const currentLeague: League = {
       id: 'LAC',
       name: 'Los Angeles Clippers',
       teamSalary: 188_948_233,
+      apronSalary: 183_467_497,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'darius-garland', name: 'Darius Garland', salary: 42_166_510 },
@@ -568,6 +593,7 @@ export const currentLeague: League = {
       id: 'LAL',
       name: 'Los Angeles Lakers',
       teamSalary: 201_332_759,
+      apronSalary: 200_897_322,
       hardCap: 'first',
       rosterCount: 15,
       roster: [
@@ -603,6 +629,8 @@ export const currentLeague: League = {
       id: 'MEM',
       name: 'Memphis Grizzlies',
       teamSalary: 161_078_369,
+      apronSalary: 163_864_717,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'jerami-grant', name: 'Jerami Grant', salary: 34_206_898 },
@@ -653,6 +681,8 @@ export const currentLeague: League = {
       id: 'MIA',
       name: 'Miami Heat',
       teamSalary: 206_935_956,
+      apronSalary: 206_189_256,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'giannis-antetokounmpo', name: 'Giannis Antetokounmpo', aliases: ['Giannis', 'the Greek Freak'], salary: 58_456_566 },
@@ -687,6 +717,8 @@ export const currentLeague: League = {
       id: 'MIL',
       name: 'Milwaukee Bucks',
       teamSalary: 191_358_866,
+      apronSalary: 192_535_790,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'tyler-herro', name: 'Tyler Herro', salary: 33_000_000 },
@@ -727,6 +759,8 @@ export const currentLeague: League = {
       id: 'MIN',
       name: 'Minnesota Timberwolves',
       teamSalary: 215_327_417,
+      apronSalary: 216_680_954,
+      hardCap: 'second',
       rosterCount: 14,
       roster: [
         { id: 'anthony-edwards', name: 'Anthony Edwards', salary: 48_924_624 },
@@ -759,6 +793,8 @@ export const currentLeague: League = {
       id: 'NOP',
       name: 'New Orleans Pelicans',
       teamSalary: 196_558_353,
+      apronSalary: 202_788_678,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'zion-williamson', name: 'Zion Williamson', salary: 42_166_510 },
@@ -798,6 +834,7 @@ export const currentLeague: League = {
       id: 'NYK',
       name: 'New York Knicks',
       teamSalary: 220_398_177,
+      apronSalary: 220_876_653,
       rosterCount: 14,
       roster: [
         { id: 'karl-anthony-towns', name: 'Karl-Anthony Towns', aliases: ['KAT'], salary: 57_078_728 },
@@ -840,6 +877,7 @@ export const currentLeague: League = {
       id: 'OKC',
       name: 'Oklahoma City Thunder',
       teamSalary: 218_062_392,
+      apronSalary: 218_148_521,
       rosterCount: 15,
       roster: [
         { id: 'jalen-williams', name: 'Jalen Williams', salary: 41_500_000 },
@@ -895,6 +933,7 @@ export const currentLeague: League = {
       id: 'ORL',
       name: 'Orlando Magic',
       teamSalary: 218_125_071,
+      apronSalary: 221_621_520,
       rosterCount: 13,
       roster: [
         { id: 'franz-wagner', name: 'Franz Wagner', salary: 41_754_690 },
@@ -931,6 +970,8 @@ export const currentLeague: League = {
       id: 'PHI',
       name: 'Philadelphia 76ers',
       teamSalary: 206_643_098,
+      apronSalary: 207_186_472,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'joel-embiid', name: 'Joel Embiid', aliases: ['Embiid'], salary: 58_100_000 },
@@ -972,6 +1013,8 @@ export const currentLeague: League = {
       id: 'PHX',
       name: 'Phoenix Suns',
       teamSalary: 213_776_085,
+      apronSalary: 213_776_085,
+      hardCap: 'second',
       rosterCount: 14,
       roster: [
         { id: 'devin-booker', name: 'Devin Booker', salary: 57_078_728 },
@@ -1006,6 +1049,8 @@ export const currentLeague: League = {
       id: 'POR',
       name: 'Portland Trail Blazers',
       teamSalary: 192_061_727,
+      apronSalary: 192_093_473,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'ja-morant', name: 'Ja Morant', salary: 42_166_510 },
@@ -1047,6 +1092,8 @@ export const currentLeague: League = {
       id: 'SAC',
       name: 'Sacramento Kings',
       teamSalary: 192_643_030,
+      apronSalary: 201_977_281,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'zach-lavine', name: 'Zach LaVine', salary: 48_967_380 },
@@ -1084,6 +1131,8 @@ export const currentLeague: League = {
       id: 'SAS',
       name: 'San Antonio Spurs',
       teamSalary: 196_130_556,
+      apronSalary: 200_979_967,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'deaaron-fox', name: 'De\'Aaron Fox', salary: 49_800_000 },
@@ -1129,6 +1178,8 @@ export const currentLeague: League = {
       id: 'TOR',
       name: 'Toronto Raptors',
       teamSalary: 201_188_888,
+      apronSalary: 208_051_402,
+      hardCap: 'first',
       rosterCount: 14,
       roster: [
         { id: 'kawhi-leonard', name: 'Kawhi Leonard', salary: 50_300_000 },
@@ -1161,6 +1212,8 @@ export const currentLeague: League = {
       id: 'UTA',
       name: 'Utah Jazz',
       teamSalary: 179_414_010,
+      apronSalary: 182_965_101,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'jaren-jackson', name: 'Jaren Jackson Jr.', aliases: ['Jaren Jackson', 'JJJ', 'Triple J'], salary: 49_000_000 },
@@ -1207,6 +1260,8 @@ export const currentLeague: League = {
       id: 'WAS',
       name: 'Washington Wizards',
       teamSalary: 191_462_525,
+      apronSalary: 194_462_525,
+      hardCap: 'first',
       rosterCount: 15,
       roster: [
         { id: 'anthony-davis', name: 'Anthony Davis', aliases: ['AD', 'the Brow'], salary: 58_456_566 },

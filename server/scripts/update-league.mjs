@@ -24,9 +24,68 @@ const TRADABLE_ON = {
   // Extension larger than an extend-and-trade allows: six months from signing.
   'naji-marshall': '2027-02-02',
 };
+// Hard caps and apron salaries are not on the payroll pages. These are read by hand from
+// Spotrac's 2026-27 apron tracker (2026-11-29) and need re-reading after trades and signings.
+// Teams not listed (Brooklyn, Denver, New York, Oklahoma City, Orlando) aren't hard-capped.
 const HARD_CAP = {
-  // Acquired Walker Kessler in a sign-and-trade.
+  ATL: 'first',
+  BOS: 'first',
+  CHA: 'first',
+  CHI: 'first',
+  CLE: 'first',
+  DAL: 'first',
+  DET: 'first',
+  GSW: 'second',
+  HOU: 'second',
+  IND: 'first',
+  LAC: 'first',
   LAL: 'first',
+  MEM: 'first',
+  MIA: 'first',
+  MIL: 'first',
+  MIN: 'second',
+  NOP: 'first',
+  PHI: 'first',
+  PHX: 'second',
+  POR: 'first',
+  SAC: 'first',
+  SAS: 'first',
+  TOR: 'first',
+  UTA: 'first',
+  WAS: 'first',
+};
+// What each team counts against the aprons, which differs a little from its payroll total.
+const APRON_SALARY = {
+  ATL: 199_865_774,
+  BKN: 160_056_358,
+  BOS: 198_722_406,
+  CHA: 171_530_614,
+  CHI: 168_296_457,
+  CLE: 208_969_955,
+  DAL: 190_674_985,
+  DEN: 224_836_337,
+  DET: 194_498_178,
+  GSW: 221_338_432,
+  HOU: 200_413_923,
+  IND: 206_779_934,
+  LAC: 183_467_497,
+  LAL: 200_897_322,
+  MEM: 163_864_717,
+  MIA: 206_189_256,
+  MIL: 192_535_790,
+  MIN: 216_680_954,
+  NOP: 202_788_678,
+  NYK: 220_876_653,
+  OKC: 218_148_521,
+  ORL: 221_621_520,
+  PHI: 207_186_472,
+  PHX: 213_776_085,
+  POR: 192_093_473,
+  SAC: 201_977_281,
+  SAS: 200_979_967,
+  TOR: 208_051_402,
+  UTA: 182_965_101,
+  WAS: 194_462_525,
 };
 const ALIASES = {
   'sandro-mamukelashvili': ['Mamu'],
@@ -218,7 +277,8 @@ lines.push(
   `//   December 15 or three months after signing, whichever is later. A few who`,
   `//   re-signed with big raises are really held until January 15; only the ones`,
   `//   listed in the script are marked that way.`,
-  `// - Hard caps: only those listed in the script. Other teams may be hard-capped.`,
+  `//`,
+  `// Hard caps and apron salaries are hand-kept in the script, from Spotrac's apron tracker.`,
   `//`,
   `// Draft picks (2027-2033) come from scripts/picks-2026-27.txt, condensed from`,
   `// RealGM. Picks tied up in protections or swaps are marked conditional: the`,
@@ -238,6 +298,8 @@ for (const t of teams) {
     `      name: ${str(t.name)},`,
     `      teamSalary: ${num(t.teamSalary)},`,
   );
+  if (!APRON_SALARY[t.id]) throw new Error(`No apron salary listed for ${t.id}`);
+  lines.push(`      apronSalary: ${num(APRON_SALARY[t.id])},`);
   if (HARD_CAP[t.id]) lines.push(`      hardCap: '${HARD_CAP[t.id]}',`);
   lines.push(`      rosterCount: ${t.rosterCount},`, `      roster: [`);
   for (const p of t.roster) {
