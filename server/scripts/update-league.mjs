@@ -164,6 +164,30 @@ async function download() {
   return dir;
 }
 
+/** Reads scripts/picks-2026-27.txt (format described there) into picks per team. */
+function readPicks() {
+  const file = join(dirname(fileURLToPath(import.meta.url)), 'picks-2026-27.txt');
+  const byTeam = {};
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const [team, ...groups] = line.split('|');
+    const picks = [];
+    for (const group of groups) {
+      const [kind, list] = group.split(':');
+      for (const entry of list.trim().split(/\s+/)) {
+        const pick = { year: 2000 + Number(entry.slice(0, 2)), round: Number(kind[1]), originalTeam: entry.slice(2) || team };
+        if (kind[0] === 'c') pick.conditional = true;
+        if (kind[0] === 'f') pick.frozen = true;
+        picks.push(pick);
+      }
+    }
+    picks.sort((a, b) => a.year - b.year || a.round - b.round);
+    byTeam[team] = picks;
+  }
+  return byTeam;
+}
+
+const picksByTeam = readPicks();
 const dir = process.argv[2] ?? (await download());
 const teams = PAGES.map((code) => parsePage(readFileSync(join(dir, `${code}.html`), 'utf8'), code));
 
@@ -196,8 +220,11 @@ lines.push(
   `//   listed in the script are marked that way.`,
   `// - Hard caps: only those listed in the script. Other teams may be hard-capped.`,
   `//`,
-  `// Left out: two-way players, draft picks (the engine reports pick ownership as`,
-  `// not checked), trade bonuses, no-trade clauses, and players whose salary the`,
+  `// Draft picks (2027-2033) come from scripts/picks-2026-27.txt, condensed from`,
+  `// RealGM. Picks tied up in protections or swaps are marked conditional: the`,
+  `// engine lets them be traded but says it didn't check the conditions.`,
+  `//`,
+  `// Left out: two-way players, trade bonuses, no-trade clauses, and players whose salary the`,
   `// source doesn't list. Those players count toward rosterCount (capped at 15):`,
   `// ${unlisted.join(', ') || 'none'}.`,
   `export const currentLeague: League = {`,
@@ -220,6 +247,14 @@ for (const t of teams) {
     if (p.minimumContract) parts.push(`minimumContract: true`);
     if (p.tradableOn) parts.push(`tradableOn: '${p.tradableOn}'`);
     lines.push(`        { ${parts.join(', ')} },`);
+  }
+  lines.push(`      ],`);
+  const picks = picksByTeam[t.id];
+  if (!picks) throw new Error(`No picks listed for ${t.id}`);
+  lines.push(`      picks: [`);
+  for (const p of picks) {
+    const flag = p.conditional ? ', conditional: true' : p.frozen ? ', frozen: true' : '';
+    lines.push(`        { year: ${p.year}, round: ${p.round}, originalTeam: '${p.originalTeam}'${flag} },`);
   }
   lines.push(`      ],`, `    },`);
 }

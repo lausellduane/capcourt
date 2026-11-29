@@ -37,6 +37,9 @@ const newSide = (): Side => ({
 const samePick = (a: DraftPick, b: DraftPick) =>
   a.year === b.year && a.round === b.round && a.originalTeam === b.originalTeam;
 
+/** "Lakers'" but "Jazz's". */
+const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
+
 const pickName = (p: DraftPick) =>
   `${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick (${p.originalTeam})`;
 
@@ -134,12 +137,27 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
       }
       if (!from.picks) {
         unchecked.push(`Whether ${from.name} owns the ${pickName(pick)} (no pick data).`);
-      } else if (!from.picks.some((p) => samePick(p, pick))) {
-        violation({
-          code: 'PICK_NOT_OWNED',
-          teamId: t.from,
-          message: `${from.name} doesn't own the ${pickName(pick)}.`,
-        });
+      } else {
+        const held = from.picks.filter((p) => samePick(p, pick));
+        // A clean claim beats a conditional one to the same pick.
+        const owned = held.find((p) => !p.conditional) ?? held[0];
+        if (!owned) {
+          violation({
+            code: 'PICK_NOT_OWNED',
+            teamId: t.from,
+            message: `${from.name} doesn't own the ${pickName(pick)}.`,
+          });
+        } else if (owned.frozen) {
+          violation({
+            code: 'PICK_FROZEN',
+            teamId: t.from,
+            message: `${possessive(from.name)} ${pickName(pick)} is frozen as a second-apron penalty and can't be traded.`,
+          });
+        } else if (owned.conditional) {
+          unchecked.push(
+            `${possessive(from.name)} claim to the ${pickName(pick)} comes with protections or swap rights, which I don't check.`,
+          );
+        }
       }
       out.outPicks.push(pick);
       inn.inPicks.push(pick);
@@ -223,21 +241,30 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
       } else {
         const start = season.firstTradableDraft;
         const end = start + 6;
-        const count = (year: number) =>
-          team.picks!.filter((p) => p.round === 1 && p.year === year).length -
+        // Firsts the team is sure to have, and firsts it might have once
+        // protections and swaps play out.
+        const count = (year: number, withConditional: boolean) =>
+          team.picks!.filter(
+            (p) => p.round === 1 && p.year === year && (withConditional || !p.conditional),
+          ).length -
           firstsOut.filter((p) => p.year === year).length +
           side.inPicks.filter((p) => p.round === 1 && p.year === year).length;
         const flagged = new Set<number>();
         for (const { year } of firstsOut) {
           for (const a of [year - 1, year]) {
             if (a < start || a + 1 > end || flagged.has(a)) continue;
-            if (count(a) <= 0 && count(a + 1) <= 0) {
-              flagged.add(a);
+            if (count(a, false) > 0 || count(a + 1, false) > 0) continue;
+            flagged.add(a);
+            if (count(a, true) <= 0 && count(a + 1, true) <= 0) {
               violation({
                 code: 'STEPIEN_RULE',
                 teamId,
                 message: `${team.name} would have no first-round pick in both ${a} and ${a + 1}; teams can't be without a first in consecutive future drafts.`,
               });
+            } else {
+              unchecked.push(
+                `Stepien rule for ${team.name}: whether it keeps a first in ${a} or ${a + 1} depends on protected or swapped picks.`,
+              );
             }
           }
         }

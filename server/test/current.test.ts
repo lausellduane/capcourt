@@ -66,9 +66,33 @@ test('current names are matched when misheard or shortened', async () => {
   );
 });
 
-test('picks are reported as not checked, since the current data has none', async () => {
-  const turn = validated(await say('Lakers send Bronny and a 2029 first to Utah for Sensabaugh'));
-  assert.equal(turn.result.unchecked.length, 2);
+const codes = (turn: TurnResult) => validated(turn).result.issues.map((i) => i.code);
+
+test('pick ownership comes from the current data', async () => {
+  // The Lakers' 2029 first went to Dallas in the Doncic trade.
+  assert.ok(codes(await say('Lakers send Bronny and a 2029 first to Utah for Collier')).includes('PICK_NOT_OWNED'));
+  const dallas = validated(await say('Mavericks send the Lakers 2029 first to the Bulls for a 2033 second'));
+  assert.deepEqual(dallas.proposal.transfers[0].asset, { kind: 'pick', year: 2029, round: 1, originalTeam: 'LAL' });
+
+  // A pick held from another team is found without naming it, or by naming it.
+  assert.equal(validated(await say('Lakers send Bronny and a 2031 second to Utah for Collier')).result.valid, true);
+  assert.equal(validated(await say('Nets send the Knicks 2029 first to the Bulls for a 2033 second')).result.valid, true);
+});
+
+test('the Stepien rule uses the current picks', async () => {
+  // Their only sure first; 2031 and 2033 already belong to Utah.
+  assert.ok(codes(await say('Lakers send Bronny and a 2032 first to Utah for Collier')).includes('STEPIEN_RULE'));
+  assert.ok(codes(await say('Bulls send a 2028 first and a 2029 first to the Pistons for a 2030 second')).includes('STEPIEN_RULE'));
+  assert.equal(validated(await say('Bulls send a 2028 first to the Pistons for a 2030 second')).result.valid, true);
+});
+
+test('frozen picks cannot be traded, and conditional ones are flagged as not checked', async () => {
+  const frozen = validated(await say('Celtics send a 2032 first to the Bulls for a 2033 second'));
+  assert.match(frozen.reply, /Boston Celtics' 2032 first-round pick .BOS. is frozen/);
+
+  const conditional = validated(await say('Warriors send a 2030 first to the Bulls for a 2033 second'));
+  assert.equal(conditional.result.valid, true);
+  assert.match(conditional.result.unchecked.join(' '), /Golden State Warriors' claim to the 2030 first-round pick/);
 });
 
 test('all 30 teams are there, and players are found on the team they play for now', async () => {

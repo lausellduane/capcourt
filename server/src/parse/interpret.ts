@@ -97,7 +97,17 @@ export function interpretTrade(
       } else if (!t.pickYear) {
         ask(`Which year is the ${teamNickname(from)} ${round === 1 ? 'first' : 'second'}-round pick?`);
       } else {
-        const original = t.pickOriginalTeam ? resolveTeam(t.pickOriginalTeam) : from;
+        let original = t.pickOriginalTeam ? resolveTeam(t.pickOriginalTeam) : from;
+        if (!t.pickOriginalTeam) {
+          // "A 2029 first" from a team that no longer has its own but holds
+          // exactly one other pick that year means that one.
+          const held = (league.teams[from]?.picks ?? []).filter(
+            (p) => p.year === t.pickYear && p.round === round,
+          );
+          if (held.length === 1 && !held.some((p) => p.originalTeam === from)) {
+            original = held[0].originalTeam;
+          }
+        }
         transfers.push({
           from,
           to,

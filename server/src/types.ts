@@ -30,6 +30,10 @@ export interface DraftPick {
   /** Team whose draft position the pick is. */
   originalTeam: TeamId;
   protection?: string;
+  /** The team's claim depends on protections, a swap, or another pick conveying. */
+  conditional?: boolean;
+  /** Own pick frozen as a second-apron penalty: it can't be traded. */
+  frozen?: boolean;
 }
 
 /** A traded player exception, or a signing exception usable to absorb salary. */
@@ -103,6 +107,7 @@ export type IssueCode =
   | 'SECOND_APRON_CASH'
   | 'CASH_LIMIT'
   | 'PICK_NOT_OWNED'
+  | 'PICK_FROZEN'
   | 'PICK_OUT_OF_RANGE'
   | 'STEPIEN_RULE'
   | 'ROSTER_OVER'
