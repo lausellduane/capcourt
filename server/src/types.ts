@@ -1,0 +1,148 @@
+// Shared trade schema. All money is in whole dollars for the league's season.
+
+export type TeamId = string; // e.g. 'LAL'
+export type SeasonId = '2024-25' | '2025-26' | '2026-27';
+export type HardCapLevel = 'first' | 'second';
+
+export interface Player {
+  id: string;
+  name: string;
+  /** Nicknames people say instead of the name. */
+  aliases?: string[];
+  /** Cap hit for the league's season. */
+  salary: number;
+  /** One- or two-year minimum deal: can be acquired without salary matching. */
+  minimumContract?: boolean;
+  /** Extra cap hit the acquiring team takes on if the trade kicker is paid. */
+  tradeBonus?: number;
+  noTradeClause?: boolean;
+  /** ISO date the player first becomes tradable (recently signed players). */
+  tradableOn?: string;
+  /** ISO date the player's salary can again be aggregated (recently acquired players). */
+  aggregatableOn?: string;
+  /** Two-way players don't count toward the 15-man roster. */
+  twoWay?: boolean;
+}
+
+export interface DraftPick {
+  year: number;
+  round: 1 | 2;
+  /** Team whose draft position the pick is. */
+  originalTeam: TeamId;
+  protection?: string;
+}
+
+/** A traded player exception, or a signing exception usable to absorb salary. */
+export interface TradeException {
+  label: string;
+  amount: number;
+  /** Hard cap imposed on the team if this exception is used. */
+  hardCap?: HardCapLevel;
+}
+
+export interface TeamState {
+  id: TeamId;
+  name: string;
+  /** Team salary for cap purposes. */
+  teamSalary: number;
+  /** Team salary for apron purposes, if it differs from teamSalary. */
+  apronSalary?: number;
+  /** Hard cap the team is already under this season. */
+  hardCap?: HardCapLevel;
+  roster: Player[];
+  /** Standard-contract roster count. Roster-size checks are skipped if omitted. */
+  rosterCount?: number;
+  /** Picks the team owns. Ownership and Stepien checks are skipped if omitted. */
+  picks?: DraftPick[];
+  tradeExceptions?: TradeException[];
+  cashSentThisSeason?: number;
+  cashReceivedThisSeason?: number;
+}
+
+export interface League {
+  season: SeasonId;
+  teams: Record<TeamId, TeamState>;
+}
+
+export type TradeAsset =
+  | { kind: 'player'; playerId: string }
+  | { kind: 'pick'; year: number; round: 1 | 2; originalTeam: TeamId }
+  | { kind: 'cash'; amount: number };
+
+export interface TradeTransfer {
+  from: TeamId;
+  to: TeamId;
+  asset: TradeAsset;
+}
+
+export interface TradeProposal {
+  transfers: TradeTransfer[];
+  /** ISO date of the trade. Defaults to today. */
+  date?: string;
+  /** Offseason roster limit (21) applies instead of 15. */
+  offseason?: boolean;
+  /** Players with a no-trade clause who consent to the deal. */
+  consents?: string[];
+  /** Players who waive their trade bonus. */
+  waivedTradeBonuses?: string[];
+}
+
+export type IssueCode =
+  | 'UNKNOWN_TEAM'
+  | 'UNKNOWN_PLAYER'
+  | 'INVALID_TRANSFER'
+  | 'EMPTY_SIDE'
+  | 'NO_TRADE_CLAUSE'
+  | 'NOT_YET_TRADABLE'
+  | 'SALARY_MISMATCH'
+  | 'NO_MATCHING_SALARY'
+  | 'FIRST_APRON_TAKEBACK'
+  | 'SECOND_APRON_AGGREGATION'
+  | 'AGGREGATION_RESTRICTED'
+  | 'HARD_CAP'
+  | 'SECOND_APRON_CASH'
+  | 'CASH_LIMIT'
+  | 'PICK_NOT_OWNED'
+  | 'PICK_OUT_OF_RANGE'
+  | 'STEPIEN_RULE'
+  | 'ROSTER_OVER'
+  | 'ROSTER_UNDER';
+
+export interface Issue {
+  code: IssueCode;
+  severity: 'violation' | 'warning';
+  teamId?: TeamId;
+  message: string;
+  /** Numbers behind the message, e.g. how much salary must be cut. */
+  data?: Record<string, number>;
+}
+
+export type SalaryMethod =
+  | 'none'
+  | 'cap-room'
+  | 'matching'
+  | 'aggregated-matching'
+  | 'expanded-matching'
+  | 'exceptions'
+  | 'failed';
+
+export interface TeamSummary {
+  teamId: TeamId;
+  outgoingSalary: number;
+  incomingSalary: number;
+  preTradeApronSalary: number;
+  postTradeApronSalary: number;
+  /** How the incoming salary was made to fit. */
+  method: SalaryMethod;
+  /** Hard cap this trade would newly impose on the team. */
+  hardCapTriggered?: HardCapLevel;
+  postRosterCount?: number;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  issues: Issue[];
+  teams: TeamSummary[];
+  /** Rules that could not be checked because the data was missing. */
+  unchecked: string[];
+}

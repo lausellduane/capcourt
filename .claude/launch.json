@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "trademic-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/src/server.ts"],
+      "port": 8787
+    },
+    {
+      "name": "trademic-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--web", "--port", "8081"],
+      "port": 8081
+    }
+  ]
+}

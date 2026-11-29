@@ -1,0 +1,282 @@
+import { SEASONS } from '../seasons.ts';
+import type {
+  DraftPick,
+  Issue,
+  League,
+  Player,
+  TeamId,
+  TeamSummary,
+  TradeProposal,
+  ValidationResult,
+} from '../types.ts';
+import { checkSalary, money } from './salary.ts';
+import type { IncomingPlayer } from './salary.ts';
+
+interface Side {
+  outPlayers: Player[];
+  inPlayers: IncomingPlayer[];
+  outPicks: DraftPick[];
+  inPicks: DraftPick[];
+  cashOut: number;
+  cashIn: number;
+  sends: number;
+  receives: number;
+}
+
+const newSide = (): Side => ({
+  outPlayers: [],
+  inPlayers: [],
+  outPicks: [],
+  inPicks: [],
+  cashOut: 0,
+  cashIn: 0,
+  sends: 0,
+  receives: 0,
+});
+
+const samePick = (a: DraftPick, b: DraftPick) =>
+  a.year === b.year && a.round === b.round && a.originalTeam === b.originalTeam;
+
+const pickName = (p: DraftPick) =>
+  `${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick (${p.originalTeam})`;
+
+/** Checks a proposed trade against the CBA rules this engine models. Never throws on bad input; reports it as issues. */
+export function validateTrade(proposal: TradeProposal, league: League): ValidationResult {
+  const season = SEASONS[league.season];
+  const date = proposal.date ?? new Date().toISOString().slice(0, 10);
+  const issues: Issue[] = [];
+  const unchecked: string[] = [];
+  const sides = new Map<TeamId, Side>();
+  const moved = new Set<string>();
+
+  const violation = (issue: Omit<Issue, 'severity'>) =>
+    issues.push({ ...issue, severity: 'violation' });
+
+  const sideOf = (id: TeamId) => {
+    let side = sides.get(id);
+    if (!side) sides.set(id, (side = newSide()));
+    return side;
+  };
+
+  if (proposal.transfers.length === 0) {
+    violation({ code: 'INVALID_TRANSFER', message: 'The trade has no assets in it.' });
+  }
+
+  for (const t of proposal.transfers) {
+    const from = league.teams[t.from];
+    const to = league.teams[t.to];
+    if (!from || !to) {
+      const missing = !from ? t.from : t.to;
+      violation({ code: 'UNKNOWN_TEAM', message: `Unknown team "${missing}".` });
+      continue;
+    }
+    if (t.from === t.to) {
+      violation({
+        code: 'INVALID_TRANSFER',
+        teamId: t.from,
+        message: `${from.name} can't trade with itself.`,
+      });
+      continue;
+    }
+    const out = sideOf(t.from);
+    const inn = sideOf(t.to);
+
+    if (t.asset.kind === 'player') {
+      const id = t.asset.playerId;
+      const player = from.roster.find((p) => p.id === id);
+      if (!player) {
+        violation({
+          code: 'UNKNOWN_PLAYER',
+          teamId: t.from,
+          message: `"${id}" is not on the ${from.name} roster.`,
+        });
+        continue;
+      }
+      if (moved.has(id)) {
+        violation({
+          code: 'INVALID_TRANSFER',
+          teamId: t.from,
+          message: `${player.name} appears in the trade more than once.`,
+        });
+        continue;
+      }
+      moved.add(id);
+      if (player.noTradeClause && !proposal.consents?.includes(id)) {
+        violation({
+          code: 'NO_TRADE_CLAUSE',
+          teamId: t.from,
+          message: `${player.name} has a no-trade clause and must consent to the deal.`,
+        });
+      }
+      if (player.tradableOn && player.tradableOn > date) {
+        violation({
+          code: 'NOT_YET_TRADABLE',
+          teamId: t.from,
+          message: `${player.name} can't be traded until ${player.tradableOn}.`,
+        });
+      }
+      const bonus = proposal.waivedTradeBonuses?.includes(id) ? 0 : (player.tradeBonus ?? 0);
+      out.outPlayers.push(player);
+      inn.inPlayers.push({ player, salary: player.salary + bonus });
+    } else if (t.asset.kind === 'pick') {
+      const pick: DraftPick = {
+        year: t.asset.year,
+        round: t.asset.round,
+        originalTeam: t.asset.originalTeam,
+      };
+      const last = season.firstTradableDraft + 6;
+      if (pick.year < season.firstTradableDraft || pick.year > last) {
+        violation({
+          code: 'PICK_OUT_OF_RANGE',
+          teamId: t.from,
+          message: `The ${pickName(pick)} can't be traded: only ${season.firstTradableDraft}–${last} picks are tradable this season.`,
+        });
+      }
+      if (!from.picks) {
+        unchecked.push(`Whether ${from.name} owns the ${pickName(pick)} (no pick data).`);
+      } else if (!from.picks.some((p) => samePick(p, pick))) {
+        violation({
+          code: 'PICK_NOT_OWNED',
+          teamId: t.from,
+          message: `${from.name} doesn't own the ${pickName(pick)}.`,
+        });
+      }
+      out.outPicks.push(pick);
+      inn.inPicks.push(pick);
+    } else {
+      if (!(t.asset.amount > 0)) {
+        violation({
+          code: 'INVALID_TRANSFER',
+          teamId: t.from,
+          message: `Cash from ${from.name} must be a positive amount.`,
+        });
+        continue;
+      }
+      out.cashOut += t.asset.amount;
+      inn.cashIn += t.asset.amount;
+    }
+    out.sends++;
+    inn.receives++;
+  }
+
+  const teams: TeamSummary[] = [];
+  for (const [teamId, side] of sides) {
+    const team = league.teams[teamId];
+
+    if (side.sends === 0 || side.receives === 0) {
+      violation({
+        code: 'EMPTY_SIDE',
+        teamId,
+        message: `${team.name} must both send and receive something in the trade (cash or a pick is enough).`,
+      });
+    }
+
+    const salary = checkSalary({
+      team,
+      outgoing: side.outPlayers,
+      incoming: side.inPlayers,
+      date,
+      season,
+    });
+    issues.push(...salary.issues);
+    const summary = salary.summary;
+    teams.push(summary);
+
+    // Cash
+    if (side.cashOut > 0) {
+      if (summary.postTradeApronSalary > season.secondApron) {
+        violation({
+          code: 'SECOND_APRON_CASH',
+          teamId,
+          message: `${team.name} would finish above the second apron and can't send cash in a trade.`,
+        });
+      } else if (!team.hardCap && !summary.hardCapTriggered) {
+        summary.hardCapTriggered = 'second';
+      }
+      const sent = (team.cashSentThisSeason ?? 0) + side.cashOut;
+      if (sent > season.maxCash) {
+        violation({
+          code: 'CASH_LIMIT',
+          teamId,
+          message: `${team.name} would have sent ${money(sent)} in cash this season; the limit is ${money(season.maxCash)}.`,
+          data: { excess: sent - season.maxCash },
+        });
+      }
+    }
+    if (side.cashIn > 0) {
+      const received = (team.cashReceivedThisSeason ?? 0) + side.cashIn;
+      if (received > season.maxCash) {
+        violation({
+          code: 'CASH_LIMIT',
+          teamId,
+          message: `${team.name} would have received ${money(received)} in cash this season; the limit is ${money(season.maxCash)}.`,
+          data: { excess: received - season.maxCash },
+        });
+      }
+    }
+
+    // Stepien rule: no two consecutive future drafts without a first-round pick.
+    const firstsOut = side.outPicks.filter((p) => p.round === 1);
+    if (firstsOut.length > 0) {
+      if (!team.picks) {
+        unchecked.push(`Stepien rule for ${team.name} (no pick data).`);
+      } else {
+        const start = season.firstTradableDraft;
+        const end = start + 6;
+        const count = (year: number) =>
+          team.picks!.filter((p) => p.round === 1 && p.year === year).length -
+          firstsOut.filter((p) => p.year === year).length +
+          side.inPicks.filter((p) => p.round === 1 && p.year === year).length;
+        const flagged = new Set<number>();
+        for (const { year } of firstsOut) {
+          for (const a of [year - 1, year]) {
+            if (a < start || a + 1 > end || flagged.has(a)) continue;
+            if (count(a) <= 0 && count(a + 1) <= 0) {
+              flagged.add(a);
+              violation({
+                code: 'STEPIEN_RULE',
+                teamId,
+                message: `${team.name} would have no first-round pick in both ${a} and ${a + 1}; teams can't be without a first in consecutive future drafts.`,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Roster size
+    const standard = (p: Player) => !p.twoWay;
+    const rosterDelta =
+      side.inPlayers.filter((p) => standard(p.player)).length -
+      side.outPlayers.filter(standard).length;
+    if (team.rosterCount === undefined) {
+      if (rosterDelta !== 0) unchecked.push(`Roster size for ${team.name} (no roster count).`);
+    } else {
+      const post = team.rosterCount + rosterDelta;
+      const limit = proposal.offseason ? 21 : 15;
+      summary.postRosterCount = post;
+      if (post > limit) {
+        violation({
+          code: 'ROSTER_OVER',
+          teamId,
+          message: `${team.name} would have ${post} players; the limit is ${limit}. It must send out or waive ${post - limit}.`,
+          data: { excess: post - limit },
+        });
+      } else if (!proposal.offseason && post < 14) {
+        issues.push({
+          code: 'ROSTER_UNDER',
+          severity: 'warning',
+          teamId,
+          message: `${team.name} would have ${post} players and must get back to 14 within two weeks.`,
+        });
+      }
+    }
+  }
+
+  return {
+    valid: !issues.some((i) => i.severity === 'violation'),
+    issues,
+    teams,
+    unchecked,
+  };
+}

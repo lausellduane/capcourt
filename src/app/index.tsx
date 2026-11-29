@@ -1,0 +1,578 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Mic,
+  RotateCcw,
+  Send,
+  Square,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react-native';
+import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { talk, validate, vocabulary } from '../api';
+import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
+
+const COLORS = {
+  bg: '#0a0a0c',
+  card: '#141416',
+  cardBorder: '#242428',
+  text: '#f4f4f5',
+  textMuted: '#a1a1aa',
+  heat: '#ff4f00',
+  heatDark: '#cc3f00',
+  success: '#22c55e',
+  danger: '#ef4444',
+  warning: '#f59e0b',
+  recording: '#ff2d55',
+};
+
+interface Turn {
+  id: number;
+  you: string;
+  reply: string;
+  tone: 'valid' | 'invalid' | 'question' | 'error';
+}
+
+const EXAMPLES = [
+  '"Vanderbilt to the Jazz for Josh Green"',
+  '"Add Jake LaRavia"',
+  '"Swap LaRavia for Hardy"',
+];
+
+export default function TradeMicScreen() {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState('');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [muted, setMuted] = useState(false);
+
+  const scrollRef = useRef<ScrollView>(null);
+  const nextId = useRef(1);
+  // The latest trade, read inside callbacks without re-creating them.
+  const evaluationRef = useRef<Evaluation | null>(null);
+  evaluationRef.current = evaluation;
+  // The last "who did you mean?" that hasn't been answered yet.
+  const pending = useRef<PendingQuestion | undefined>(undefined);
+  const mutedRef = useRef(false);
+  mutedRef.current = muted;
+  // What the recognizer has heard this session, and whether it was sent yet.
+  const session = useRef({ transcript: '', sent: false });
+
+  useEffect(() => () => void Speech.stop(), []);
+
+  // Player and team names, passed to the recognizer so it favours them.
+  const names = useRef<string[]>([]);
+  useEffect(() => {
+    void vocabulary().then((phrases) => {
+      names.current = phrases;
+    });
+  }, []);
+
+  const respond = useCallback((you: string, reply: string, tone: Turn['tone']) => {
+    setTurns((prev) => [...prev, { id: nextId.current++, you, reply, tone }]);
+    if (!mutedRef.current) Speech.speak(reply, { language: 'en-US' });
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+  }, []);
+
+  const show = useCallback(
+    (you: string, result: TurnResult) => {
+      pending.current = result.status === 'clarify' ? result.pending : undefined;
+      if (result.status === 'validated') {
+        setEvaluation(result);
+        respond(you, result.reply, result.result.valid ? 'valid' : 'invalid');
+      } else {
+        respond(you, result.reply, 'question');
+      }
+    },
+    [respond],
+  );
+
+  const submit = useCallback(
+    async (text: string) => {
+      const said = text.trim();
+      if (!said) return;
+      Speech.stop();
+      setBusy(true);
+      try {
+        show(said, await talk(said, evaluationRef.current?.proposal, pending.current));
+      } catch (e) {
+        respond(said, e instanceof Error ? e.message : 'Something went wrong.', 'error');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [respond, show],
+  );
+
+  const applySuggestion = async (suggestion: Suggestion) => {
+    Speech.stop();
+    setBusy(true);
+    try {
+      show(suggestion.description, await validate(suggestion.proposal));
+    } catch (e) {
+      respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---- Speech recognition ----
+
+  const sendHeard = useCallback(() => {
+    const s = session.current;
+    if (s.sent || !s.transcript.trim()) return;
+    s.sent = true;
+    setHeard('');
+    void submit(s.transcript);
+  }, [submit]);
+
+  useSpeechRecognitionEvent('start', () => setListening(true));
+  useSpeechRecognitionEvent('result', (event) => {
+    const transcript = event.results[0]?.transcript ?? '';
+    session.current.transcript = transcript;
+    setHeard(transcript);
+    if (event.isFinal) sendHeard();
+  });
+  useSpeechRecognitionEvent('end', () => {
+    setListening(false);
+    // Some devices end without marking a result final.
+    sendHeard();
+    setHeard('');
+  });
+  useSpeechRecognitionEvent('error', (event) => {
+    setListening(false);
+    if (event.error === 'aborted') return;
+    const message =
+      event.error === 'no-speech'
+        ? "I didn't hear anything. Tap the mic and try again."
+        : event.error === 'not-allowed'
+          ? 'TradeMic needs microphone and speech recognition permission. You can also type a trade below.'
+          : `Speech recognition failed (${event.error}). You can type a trade below.`;
+    respond('', message, 'error');
+  });
+
+  const startListening = async () => {
+    Speech.stop();
+    session.current = { transcript: '', sent: false };
+    setHeard('');
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        respond('', 'TradeMic needs microphone permission to listen. You can also type a trade below.', 'error');
+        return;
+      }
+      ExpoSpeechRecognitionModule.start({
+        lang: 'en-US',
+        interimResults: true,
+        continuous: false,
+        contextualStrings: names.current,
+      });
+    } catch {
+      respond('', "Speech recognition isn't available here. You can type a trade below.", 'error');
+    }
+  };
+
+  const reset = () => {
+    Speech.stop();
+    if (listening) ExpoSpeechRecognitionModule.abort();
+    pending.current = undefined;
+    setTurns([]);
+    setEvaluation(null);
+    setHeard('');
+    setTyped('');
+  };
+
+  const toggleMute = () => {
+    if (!muted) Speech.stop();
+    setMuted(!muted);
+  };
+
+  const sendTyped = () => {
+    const text = typed;
+    setTyped('');
+    void submit(text);
+  };
+
+  const result = evaluation?.result;
+  const violations = result?.issues.filter((i) => i.severity === 'violation') ?? [];
+  const warnings = result?.issues.filter((i) => i.severity === 'warning') ?? [];
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* HEADER */}
+        <View style={styles.header}>
+          <View>
+            <View style={styles.titleRow}>
+              <Text style={styles.title}>TradeMic</Text>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>NBA</Text>
+              </View>
+            </View>
+            <Text style={styles.subtitle}>Talk through a trade. Get the CBA verdict.</Text>
+          </View>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={toggleMute}
+              accessibilityLabel={muted ? 'Turn voice replies on' : 'Turn voice replies off'}
+            >
+              {muted ? (
+                <VolumeX size={20} color={COLORS.textMuted} />
+              ) : (
+                <Volume2 size={20} color={COLORS.text} />
+              )}
+            </TouchableOpacity>
+            {(turns.length > 0 || evaluation) && (
+              <TouchableOpacity style={styles.iconButton} onPress={reset} accessibilityLabel="New trade">
+                <RotateCcw size={20} color={COLORS.text} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {turns.length === 0 && !evaluation && (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Tap the mic and say a trade</Text>
+              {EXAMPLES.map((example) => (
+                <Text key={example} style={styles.emptyExample}>
+                  {example}
+                </Text>
+              ))}
+            </View>
+          )}
+
+          {/* CONVERSATION */}
+          {turns.map((turn) => (
+            <View key={turn.id}>
+              {turn.you ? (
+                <View style={styles.youBubble}>
+                  <Text style={styles.youText}>{turn.you}</Text>
+                </View>
+              ) : null}
+              <View style={[styles.replyBubble, toneStyles[turn.tone]]}>
+                <Text style={styles.replyText}>{turn.reply}</Text>
+              </View>
+            </View>
+          ))}
+
+          {/* CURRENT TRADE */}
+          {evaluation && result && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardLabel}>CURRENT TRADE</Text>
+                <View style={[styles.pill, result.valid ? styles.pillValid : styles.pillInvalid]}>
+                  {result.valid ? (
+                    <CheckCircle2 size={14} color="#fff" />
+                  ) : (
+                    <XCircle size={14} color="#fff" />
+                  )}
+                  <Text style={styles.pillText}>{result.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
+                </View>
+              </View>
+
+              {evaluation.trade.map((leg) => (
+                <View key={`${leg.from}-${leg.to}`} style={styles.leg}>
+                  <View style={styles.legHeader}>
+                    <Text style={styles.legTeam}>{leg.fromName}</Text>
+                    <ArrowRight size={15} color={COLORS.heat} />
+                    <Text style={styles.legTeam}>{leg.toName}</Text>
+                  </View>
+                  {leg.assets.map((asset, i) => (
+                    <View key={i} style={styles.assetRow}>
+                      <Text style={styles.assetName}>{asset.label}</Text>
+                      {asset.detail ? <Text style={styles.assetDetail}>{asset.detail}</Text> : null}
+                    </View>
+                  ))}
+                </View>
+              ))}
+
+              {violations.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: COLORS.danger }]}>WHY IT FAILS</Text>
+                  {violations.map((issue, i) => (
+                    <Text key={i} style={styles.bullet}>
+                      • {issue.message}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {warnings.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: COLORS.warning }]}>HEADS UP</Text>
+                  {warnings.map((issue, i) => (
+                    <Text key={i} style={styles.bullet}>
+                      • {issue.message}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {result.unchecked.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>NOT CHECKED (MISSING DATA)</Text>
+                  {result.unchecked.map((item, i) => (
+                    <Text key={i} style={styles.bulletMuted}>
+                      • {item}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {evaluation.suggestions.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: COLORS.heat }]}>TAP A FIX TO APPLY IT</Text>
+                  {evaluation.suggestions.map((suggestion, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={styles.suggestion}
+                      onPress={() => applySuggestion(suggestion)}
+                      disabled={busy}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.suggestionText}>{suggestion.description}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+
+          {busy && (
+            <View style={styles.busy}>
+              <ActivityIndicator color={COLORS.heat} />
+              <Text style={styles.busyText}>Checking the CBA…</Text>
+            </View>
+          )}
+        </ScrollView>
+
+        {/* CONTROLS */}
+        <View style={styles.dock}>
+          {listening && (
+            <Text style={styles.heard} numberOfLines={2}>
+              {heard || 'Listening…'}
+            </Text>
+          )}
+          <View style={styles.dockRow}>
+            <TextInput
+              style={styles.input}
+              value={typed}
+              onChangeText={setTyped}
+              placeholder="Or type a trade"
+              placeholderTextColor={COLORS.textMuted}
+              returnKeyType="send"
+              onSubmitEditing={sendTyped}
+              editable={!busy}
+            />
+            {typed.trim() ? (
+              <TouchableOpacity
+                style={styles.roundButton}
+                onPress={sendTyped}
+                disabled={busy}
+                accessibilityLabel="Send"
+              >
+                <Send size={22} color="#fff" />
+              </TouchableOpacity>
+            ) : listening ? (
+              <TouchableOpacity
+                style={[styles.roundButton, styles.roundButtonListening]}
+                onPress={() => ExpoSpeechRecognitionModule.stop()}
+                accessibilityLabel="Stop listening"
+              >
+                <Square size={20} color="#fff" fill="#fff" />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.roundButton}
+                onPress={startListening}
+                disabled={busy}
+                accessibilityLabel="Speak a trade"
+              >
+                <Mic size={24} color="#fff" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  container: { flex: 1, paddingHorizontal: 18 },
+
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
+  subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
+  badge: { backgroundColor: COLORS.heat, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  scroll: { flex: 1 },
+  scrollContent: { paddingBottom: 20 },
+
+  empty: { alignItems: 'center', paddingTop: 70, gap: 8 },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: COLORS.text, marginBottom: 8 },
+  emptyExample: { fontSize: 15, color: COLORS.textMuted },
+
+  youBubble: {
+    alignSelf: 'flex-end',
+    maxWidth: '85%',
+    backgroundColor: COLORS.heatDark,
+    borderRadius: 16,
+    borderBottomRightRadius: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  youText: { color: '#fff', fontSize: 15, lineHeight: 21 },
+  replyBubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '92%',
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    borderLeftWidth: 3,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  replyText: { color: COLORS.text, fontSize: 15, lineHeight: 22 },
+
+  card: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    padding: 16,
+    marginTop: 4,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cardLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 1.5 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  pillValid: { backgroundColor: '#052e16', borderColor: '#166534' },
+  pillInvalid: { backgroundColor: '#3f1f1f', borderColor: '#7f2a2a' },
+  pillText: { fontSize: 11, fontWeight: '700', color: '#fff', letterSpacing: 0.5 },
+
+  leg: { marginBottom: 12 },
+  legHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
+  legTeam: { fontSize: 13, fontWeight: '700', color: COLORS.textMuted },
+  assetRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 },
+  assetName: { fontSize: 15, fontWeight: '600', color: COLORS.text },
+  assetDetail: { fontSize: 13, color: COLORS.textMuted, fontVariant: ['tabular-nums'] },
+
+  section: { marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.cardBorder },
+  sectionTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+  bullet: { fontSize: 13, color: COLORS.text, lineHeight: 19, marginBottom: 4 },
+  bulletMuted: { fontSize: 13, color: COLORS.textMuted, lineHeight: 19, marginBottom: 4 },
+  suggestion: {
+    borderWidth: 1,
+    borderColor: COLORS.heatDark,
+    backgroundColor: '#1f140e',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  suggestionText: { color: COLORS.text, fontSize: 14, lineHeight: 20 },
+
+  busy: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
+  busyText: { color: COLORS.textMuted, fontSize: 14 },
+
+  dock: { paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: COLORS.cardBorder },
+  heard: { color: COLORS.recording, fontSize: 15, marginBottom: 8 },
+  dockRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  input: {
+    flex: 1,
+    height: 52,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    borderRadius: 26,
+    paddingHorizontal: 18,
+    color: COLORS.text,
+    fontSize: 15,
+  },
+  roundButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.heat,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roundButtonListening: { backgroundColor: COLORS.recording },
+});
+
+const toneStyles = StyleSheet.create({
+  valid: { borderLeftColor: COLORS.success },
+  invalid: { borderLeftColor: COLORS.danger },
+  question: { borderLeftColor: COLORS.warning },
+  error: { borderLeftColor: COLORS.textMuted },
+});

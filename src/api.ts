@@ -1,0 +1,82 @@
+import { Platform } from 'react-native';
+import type { TeamId, TradeProposal, ValidationResult } from '../server/src/types';
+
+export type { TradeProposal, ValidationResult };
+
+// Where the TradeMic server runs. On a physical phone, set EXPO_PUBLIC_API_URL
+// to your computer's address on the local network, e.g. http://192.168.1.20:8787.
+// The Android emulator reaches the host machine at 10.0.2.2.
+export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL ??
+  (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
+
+export interface TradeLeg {
+  from: TeamId;
+  fromName: string;
+  to: TeamId;
+  toName: string;
+  assets: { label: string; detail?: string }[];
+}
+
+export interface Suggestion {
+  description: string;
+  proposal: TradeProposal;
+}
+
+export interface Evaluation {
+  status: 'validated';
+  reply: string;
+  proposal: TradeProposal;
+  trade: TradeLeg[];
+  result: ValidationResult;
+  suggestions: Suggestion[];
+}
+
+/** An unanswered "who did you mean?"; sent back with the next thing the user says. */
+export interface PendingQuestion {
+  text: string;
+  unknown: string;
+}
+
+export type TurnResult =
+  | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion }
+  | Evaluation;
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(`Can't reach the TradeMic server at ${API_URL}. Is it running?`);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error ?? `Server error ${res.status}`);
+  // A server started before the latest code change won't send the trade breakdown.
+  if (data?.status === 'validated' && !Array.isArray(data.trade)) {
+    throw new Error('The TradeMic server is running an older version. Stop it and start it again.');
+  }
+  return data as T;
+}
+
+/** Player and team names to hint to the speech recognizer. Empty if the server can't be reached. */
+export async function vocabulary(): Promise<string[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/vocabulary`);
+    const data = await res.json();
+    return Array.isArray(data?.phrases) ? data.phrases : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Sends what the user said, along with the trade so far, and gets the verdict back. */
+export const talk = (text: string, currentProposal?: TradeProposal, pending?: PendingQuestion) =>
+  post<TurnResult>('/api/trades/talk', { text, currentProposal, pending });
+
+/** Validates an exact trade, e.g. one of the suggested fixes. */
+export const validate = (proposal: TradeProposal) =>
+  post<Evaluation>('/api/trades/validate', { proposal });

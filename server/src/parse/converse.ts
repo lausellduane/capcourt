@@ -1,0 +1,135 @@
+import { money } from '../engine/salary.ts';
+import { validateTrade } from '../engine/validate.ts';
+import { suggestFixes } from '../suggest.ts';
+import type { Suggestion } from '../suggest.ts';
+import type { League, TeamId, TradeProposal, ValidationResult } from '../types.ts';
+import type { Extractor } from './claude.ts';
+import { interpretTrade } from './interpret.ts';
+import { speak } from './speak.ts';
+
+/** One direction of a trade, with names filled in for display. */
+export interface TradeLeg {
+  from: TeamId;
+  fromName: string;
+  to: TeamId;
+  toName: string;
+  assets: { label: string; detail?: string }[];
+}
+
+export interface Evaluation {
+  status: 'validated';
+  reply: string;
+  proposal: TradeProposal;
+  /** The proposal grouped by direction, ready to show. */
+  trade: TradeLeg[];
+  result: ValidationResult;
+  suggestions: Suggestion[];
+}
+
+export type TurnResult =
+  | {
+      /** Something is missing; `reply` is the question to ask. The trade is unchanged. */
+      status: 'clarify';
+      reply: string;
+      proposal: TradeProposal | undefined;
+      /** Set when the question is about an unrecognized name; send it back with the answer. */
+      pending?: PendingQuestion;
+    }
+  | Evaluation;
+
+export interface PendingQuestion {
+  /** The sentence that couldn't be resolved. */
+  text: string;
+  /** The name in it that matched nobody. */
+  unknown: string;
+}
+
+export interface TurnInput {
+  /** What the user said, as text. */
+  text: string;
+  /** The trade so far, when the user is editing one. */
+  currentProposal?: TradeProposal;
+  /** The unanswered question from the previous turn, if there was one. */
+  pending?: PendingQuestion;
+  date?: string;
+}
+
+function describeTrade(proposal: TradeProposal, league: League): TradeLeg[] {
+  const legs = new Map<string, TradeLeg>();
+  for (const t of proposal.transfers) {
+    const from = league.teams[t.from];
+    const to = league.teams[t.to];
+    if (!from || !to) continue;
+    const key = `${t.from}>${t.to}`;
+    let leg = legs.get(key);
+    if (!leg) {
+      leg = { from: t.from, fromName: from.name, to: t.to, toName: to.name, assets: [] };
+      legs.set(key, leg);
+    }
+    const a = t.asset;
+    if (a.kind === 'player') {
+      const player = from.roster.find((p) => p.id === a.playerId);
+      leg.assets.push(
+        player ? { label: player.name, detail: money(player.salary) } : { label: a.playerId },
+      );
+    } else if (a.kind === 'pick') {
+      leg.assets.push({
+        label: `${a.year} ${a.round === 1 ? 'first' : 'second'}-round pick`,
+        detail: a.originalTeam === t.from ? undefined : `via ${a.originalTeam}`,
+      });
+    } else {
+      leg.assets.push({ label: 'Cash', detail: `$${a.amount.toLocaleString('en-US')}` });
+    }
+  }
+  return [...legs.values()];
+}
+
+/** Validates an exact proposal and packages everything the client shows and speaks. */
+export function evaluate(proposal: TradeProposal, league: League): Evaluation {
+  const result = validateTrade(proposal, league);
+  const suggestions = result.valid ? [] : suggestFixes(proposal, league);
+  return {
+    status: 'validated',
+    reply: speak(result, suggestions, league),
+    proposal,
+    trade: describeTrade(proposal, league),
+    result,
+    suggestions,
+  };
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** One turn of the conversation: utterance in, validated trade and spoken reply out. */
+export async function handleTurn(
+  input: TurnInput,
+  league: League,
+  extract: Extractor,
+): Promise<TurnResult> {
+  const attempt = async (text: string): Promise<TurnResult> => {
+    const spoken = await extract(text, input.currentProposal, league);
+    const { proposal, questions, unknownPlayer } = interpretTrade(spoken, league, input.date);
+    if (questions.length === 0) return evaluate(proposal, league);
+    return {
+      status: 'clarify',
+      reply: questions.join(' '),
+      proposal: input.currentProposal,
+      pending: unknownPlayer ? { text, unknown: unknownPlayer } : undefined,
+    };
+  };
+
+  const direct = await attempt(input.text);
+  const pending = input.pending;
+  if (direct.status === 'validated' || !pending) return direct;
+
+  // The last turn asked "who did you mean?" and this one isn't a trade by
+  // itself, so read it as the answer: put the name into the original sentence.
+  const answer = input.text.replace(/^(?:i meant|i mean|i said|it's|its|it is|no|sorry)[, ]+/i, '').trim();
+  const corrected = pending.text.replace(new RegExp(escapeRegExp(pending.unknown), 'i'), answer);
+  if (corrected === pending.text) return direct;
+
+  const retried = await attempt(corrected);
+  if (retried.status === 'validated') return retried;
+  // Still unresolved: keep pointing at the original sentence so the next answer can fix it.
+  return retried.pending ? { ...retried, pending } : retried;
+}

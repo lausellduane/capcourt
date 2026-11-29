@@ -1,0 +1,119 @@
+import { z } from 'zod';
+import type { League, TradeProposal, TradeTransfer } from '../types.ts';
+import { resolvePlayer } from './players.ts';
+import { resolveTeam, teamNickname } from './teams.ts';
+
+/**
+ * What the language model extracts from an utterance. Names are still loose
+ * here; `interpretTrade` resolves them against the league data.
+ */
+export const SpokenTradeSchema = z.object({
+  transfers: z.array(
+    z.object({
+      from: z.string().describe('Team giving up the asset: its three-letter id.'),
+      to: z.string().describe('Team receiving the asset: its three-letter id.'),
+      kind: z.enum(['player', 'pick', 'cash']),
+      player: z
+        .string()
+        .nullable()
+        .describe('For a player: the roster id if listed, otherwise the name as best understood.'),
+      pickYear: z.number().nullable(),
+      pickRound: z.number().nullable().describe('1 or 2.'),
+      pickOriginalTeam: z
+        .string()
+        .nullable()
+        .describe("Team whose pick it originally is, if the user said so (e.g. 'the Clippers second')."),
+      cashAmount: z.number().nullable().describe('Dollars.'),
+    }),
+  ),
+  clarification: z
+    .string()
+    .nullable()
+    .describe('A short question for the user, only if who sends what cannot be worked out.'),
+});
+
+export type SpokenTrade = z.infer<typeof SpokenTradeSchema>;
+
+export interface Interpretation {
+  proposal: TradeProposal;
+  /** Things to ask the user before the trade can be validated. */
+  questions: string[];
+  /** A spoken player name that matched nobody, if that is what a question is about. */
+  unknownPlayer?: string;
+}
+
+/** Turns the model's loose extraction into an exact proposal, or questions where it can't. */
+export function interpretTrade(
+  spoken: SpokenTrade & { unknownPlayer?: string },
+  league: League,
+  date?: string,
+): Interpretation {
+  let unknownPlayer = spoken.unknownPlayer;
+  const questions: string[] = [];
+  const transfers: TradeTransfer[] = [];
+  const ask = (q: string) => {
+    if (!questions.includes(q)) questions.push(q);
+  };
+  if (spoken.clarification) ask(spoken.clarification);
+
+  const team = (text: string) => {
+    const id = resolveTeam(text);
+    if (!id) {
+      ask(`Which team did you mean by "${text}"?`);
+      return undefined;
+    }
+    if (!league.teams[id]) {
+      ask(`I don't have contract data for the ${teamNickname(id)} yet.`);
+      return undefined;
+    }
+    return id;
+  };
+
+  for (const t of spoken.transfers) {
+    const from = team(t.from);
+    const to = team(t.to);
+    if (!from || !to) continue;
+
+    if (t.kind === 'player') {
+      const name = t.player ?? '';
+      const found = resolvePlayer(name, league, from);
+      if (found.status === 'unknown') {
+        unknownPlayer ??= name;
+        ask(`I couldn't find a player called "${name}". Who did you mean?`);
+      } else if (found.status === 'ambiguous') {
+        const names = found.candidates.map((c) => c.player.name).join(' or ');
+        ask(`Did you mean ${names}?`);
+      } else if (found.match.teamId !== from) {
+        ask(
+          `${found.match.player.name} plays for the ${teamNickname(found.match.teamId)}, not the ${teamNickname(from)}. Which team is trading him?`,
+        );
+      } else {
+        transfers.push({ from, to, asset: { kind: 'player', playerId: found.match.player.id } });
+      }
+    } else if (t.kind === 'pick') {
+      const round = t.pickRound;
+      if (round !== 1 && round !== 2) {
+        ask(`Is the ${teamNickname(from)} pick a first or a second?`);
+      } else if (!t.pickYear) {
+        ask(`Which year is the ${teamNickname(from)} ${round === 1 ? 'first' : 'second'}-round pick?`);
+      } else {
+        const original = t.pickOriginalTeam ? resolveTeam(t.pickOriginalTeam) : from;
+        transfers.push({
+          from,
+          to,
+          asset: { kind: 'pick', year: t.pickYear, round, originalTeam: original ?? from },
+        });
+      }
+    } else if (!t.cashAmount || t.cashAmount <= 0) {
+      ask(`How much cash are the ${teamNickname(from)} sending?`);
+    } else {
+      transfers.push({ from, to, asset: { kind: 'cash', amount: t.cashAmount } });
+    }
+  }
+
+  if (transfers.length === 0 && questions.length === 0) {
+    ask("I didn't catch a trade there. Tell me who's sending what to whom.");
+  }
+
+  return { proposal: { transfers, ...(date ? { date } : {}) }, questions, unknownPlayer };
+}

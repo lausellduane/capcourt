@@ -1,0 +1,139 @@
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import Anthropic from '@anthropic-ai/sdk';
+import { currentLeague } from './data/current-2026-27.ts';
+import { ExtractionError, createClaudeExtractor } from './parse/claude.ts';
+import type { Extractor } from './parse/claude.ts';
+import { evaluate, handleTurn } from './parse/converse.ts';
+import type { PendingQuestion } from './parse/converse.ts';
+import { createRuleExtractor } from './parse/rules.ts';
+import type { League, TradeProposal } from './types.ts';
+
+const PORT = Number(process.env.PORT ?? 8787);
+const MAX_BODY = 1_000_000;
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  });
+  res.end(JSON.stringify(body));
+}
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new Error('Request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('Body is not valid JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+// With Claude credentials, Claude understands the utterance and the free
+// rule-based extractor is the fallback if the API fails. Without them, the
+// rule-based extractor does the job alone.
+const rules = createRuleExtractor();
+const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+
+function buildExtractor(): Extractor {
+  if (!hasClaude) return rules;
+  const claude = createClaudeExtractor();
+  return async (text, current, league) => {
+    try {
+      return await claude(text, current, league);
+    } catch (e) {
+      if (e instanceof Anthropic.APIError) {
+        console.error(`Claude API error ${e.status ?? ''}; using rule-based parsing for this turn.`);
+        return rules(text, current, league);
+      }
+      throw e;
+    }
+  };
+}
+
+const extractor = buildExtractor();
+
+const server = createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
+
+  // Names the phone's speech recognizer should expect, so unusual names are less
+  // likely to be misheard.
+  if (req.method === 'GET' && req.url === '/api/vocabulary') {
+    const phrases = Object.values(currentLeague.teams).flatMap((team) => [
+      team.name,
+      ...team.roster.flatMap((p) => [p.name, ...(p.aliases ?? [])]),
+    ]);
+    return send(res, 200, { phrases });
+  }
+
+  // Body: { proposal: TradeProposal, league?: League }. Without a league,
+  // the bundled current-season slice is used.
+  if (req.method === 'POST' && req.url === '/api/trades/validate') {
+    try {
+      const body = (await readJson(req)) as { proposal?: TradeProposal; league?: League };
+      if (!body?.proposal || !Array.isArray(body.proposal.transfers)) {
+        return send(res, 400, { error: 'Expected { proposal: { transfers: [...] } }' });
+      }
+      return send(res, 200, evaluate(body.proposal, body.league ?? currentLeague));
+    } catch (e) {
+      return send(res, 400, { error: e instanceof Error ? e.message : 'Bad request' });
+    }
+  }
+
+  // One conversational turn. Body: { text, currentProposal?, pending?, date?, league? }.
+  // `text` is the transcript of what the user said; send the returned
+  // `proposal` back as `currentProposal` on the next turn so edits build on it.
+  if (req.method === 'POST' && req.url === '/api/trades/talk') {
+    try {
+      const body = (await readJson(req)) as {
+        text?: string;
+        currentProposal?: TradeProposal;
+        pending?: PendingQuestion;
+        date?: string;
+        league?: League;
+      };
+      if (typeof body?.text !== 'string' || !body.text.trim()) {
+        return send(res, 400, { error: 'Expected { text: "what the user said" }' });
+      }
+      const turn = await handleTurn(
+        {
+          text: body.text,
+          currentProposal: body.currentProposal,
+          pending: body.pending,
+          date: body.date,
+        },
+        body.league ?? currentLeague,
+        extractor,
+      );
+      return send(res, 200, turn);
+    } catch (e) {
+      if (e instanceof ExtractionError) return send(res, 422, { error: e.message });
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  send(res, 404, { error: 'Not found' });
+});
+
+server.listen(PORT, () => {
+  console.log(`TradeMic rules engine listening on http://localhost:${PORT}`);
+  console.log(`Understanding speech with: ${hasClaude ? 'Claude' : 'rule-based parser (no API key set)'}`);
+});
