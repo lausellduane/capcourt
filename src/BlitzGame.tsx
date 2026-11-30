@@ -99,6 +99,12 @@ export function BlitzGame() {
     setQueue([]);
     setPhase('ready');
     setLeft(ROUND);
+    // The last round's score belongs to the level it was played on.
+    counts.current = { right: 0, wrong: 0 };
+    setRight(0);
+    setWrong(0);
+    setMisses([]);
+    setRecord(false);
     void refill();
   }, [refill]);
 
@@ -193,11 +199,15 @@ export function BlitzGame() {
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
             </Text>
             <View style={styles.spacer} />
+            <Pop trigger={points}>
+              <View style={[styles.points, { backgroundColor: theme.accentSoft, borderColor: theme.accentDark }]}>
+                <Text style={[styles.pointsNumber, { color: theme.accent }]}>{points}</Text>
+                <Text style={styles.label}>{points === 1 ? 'pt' : 'pts'}</Text>
+              </View>
+            </Pop>
             <View style={styles.item}>
               <CheckCircle2 size={14} color={COLORS.success} />
-              <Pop trigger={right}>
-                <Text style={styles.number}>{right}</Text>
-              </Pop>
+              <Text style={styles.number}>{right}</Text>
             </View>
             <View style={styles.item}>
               <XCircle size={14} color={COLORS.danger} />
@@ -326,7 +336,7 @@ export function BlitzGame() {
                 </Text>
                 <Text style={styles.big}>{points === 1 ? 'point' : 'points'}</Text>
                 <Text style={styles.body}>
-                  {right} right, {wrong} wrong.{' '}
+                  {right} right, less {wrong} wrong{wrong > right ? ' (a score never goes below zero)' : ''}.{' '}
                   {record
                     ? 'A new best.'
                     : points === score.best && points > 0
@@ -376,7 +386,17 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 
   board: { paddingBottom: 12, gap: 8 },
-  boardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  boardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  points: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  pointsNumber: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   clock: { fontSize: 20, fontWeight: '800', color: COLORS.text, fontVariant: ['tabular-nums'], marginLeft: -6 },
   spacer: { flex: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 5 },
