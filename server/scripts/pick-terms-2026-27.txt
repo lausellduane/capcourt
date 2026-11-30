@@ -1,0 +1,118 @@
+# What each conditional first-round pick depends on, for the 2027-2033 drafts,
+# as of 2026-11-29. Summarised by hand, in plain words, from the facts on
+# RealGM's "NBA Future Draft Picks By Team" page. Like picks-2026-27.txt this
+# is not refreshed by `npm run update-league`.
+#
+# One line per pick marked c1 in picks-2026-27.txt:
+#   HOLDER yyORIG: terms      (ORIG is left out when it is the holder's own pick)
+# The largest multi-team swaps are simplified to who ends up with what.
+# Second-round picks have no terms here; they keep the general warning.
+
+ATL 27MIL: Atlanta gets the worse of Milwaukee's and New Orleans' picks, and only if that pick lands 5-30.
+ATL 28: It is in a three-way swap with Utah and Cleveland; Atlanta ends up with the better of its own pick and the worse of the other two.
+
+BOS 28: Boston keeps it outright only at No. 1. Otherwise San Antonio can swap picks with Boston, and Philadelphia holds a further swap right.
+BOS 29: It is pooled with Portland's and Milwaukee's picks. Portland takes the best and the worst, Washington the middle one, and Boston keeps none.
+
+BKN 27: Houston can swap its own pick for this one, so Brooklyn ends up with one of the two.
+BKN 28: It is in a multi-team swap with Philadelphia (if 9-30), Phoenix and New York; Brooklyn takes the best one or two of the group.
+BKN 29DAL: Brooklyn gets the worst of Dallas', Phoenix's and Houston's picks.
+
+CHA 27DAL: Charlotte gets it only if it lands 3-30; Dallas keeps it at 1-2.
+CHA 27MIA: Charlotte gets it only if it lands 15-30; Miami keeps it at 1-14.
+CHA 28: Charlotte can swap it for Minnesota's pick.
+CHA 28MIA: Charlotte gets it, unprotected, if Miami's 2027 pick did not go to Charlotte.
+CHA 29: Charlotte holds a swap right against Minnesota's pick, tied to a pool with Utah and Cleveland.
+CHA 30: Charlotte holds a swap right that can bring back Minnesota's, San Antonio's or Dallas' pick instead.
+
+CLE 27: It is pooled with Minnesota's and Utah's picks (Utah's only if outside the top 5). The best goes to Memphis, the middle to Utah and the worst to Phoenix; Cleveland keeps none.
+CLE 28: It is in a swap with Utah, Atlanta and the Lakers; Cleveland ends up with the worst of its own, Utah's and Atlanta's picks.
+CLE 29: It is pooled with Utah's and Minnesota's (6-30) picks. Utah takes the best one or two and Charlotte the worst; Cleveland keeps none.
+
+DAL 27: Dallas keeps it only at 1-2; at 3-30 it goes to Charlotte.
+DAL 28: Oklahoma City can swap its own pick for this one.
+DAL 29: It is pooled with Houston's and Phoenix's picks. Houston takes the best two and Brooklyn the other; Dallas keeps none.
+DAL 30: San Antonio can swap for it, with Minnesota in the same chain; Dallas ends up with the worse of its own and San Antonio's picks.
+
+DEN 27: Denver keeps it at 1-5. At 6-30 it goes into a swap pool with Oklahoma City, the Clippers and Toronto, and Denver gets nothing back.
+DEN 28: Denver keeps it at 1-5. At 6-30 it goes to Oklahoma City if Denver still owes a first.
+DEN 29: Denver keeps it at 1-5. At 6-30 it goes to Oklahoma City if Denver still owes a first.
+DEN 30: Denver keeps it at 1-5. At 6-30 it goes to Oklahoma City if Denver still owes a first and sent the earlier one by 2028.
+
+GSW 30: Golden State keeps it at 1-20; at 21-30 it goes to Memphis.
+
+HOU 27: Houston can swap it for Brooklyn's pick.
+HOU 29: It is pooled with Dallas' and Phoenix's picks. Houston takes the best two of the three and Brooklyn gets the other.
+
+LAC 27: It is in a swap pool with Denver (6-30), Oklahoma City and Toronto. Oklahoma City takes the best; the Clippers get the better of what is left and Toronto's pick.
+LAC 28: At 17-30 it goes to Boston. At 1-16 it is part of a swap with Boston, San Antonio and Philadelphia.
+LAC 29: The Clippers keep it at 1-3; at 4-30 Philadelphia can swap for it.
+
+LAL 27: The Lakers keep it at 1-4; at 5-30 it goes to Memphis.
+LAL 28: Utah can swap for it; the Lakers end up with the worse of their own pick and the better of Utah's and Cleveland's.
+LAL 30: Utah can swap its own pick for this one.
+
+MEM 27LAL: Memphis gets it only if it lands 5-30; the Lakers keep it at 1-4.
+MEM 27UTA: Memphis gets the best of Utah's (only if outside the top 5), Cleveland's and Minnesota's picks.
+MEM 29: Memphis can swap it for Orlando's pick if Orlando's lands 3-30.
+MEM 30: It is in a swap with Phoenix and Washington; Memphis gets the better of its own pick and the worse of the other two.
+MEM 30GSW: Memphis gets it only if it lands 21-30; Golden State keeps it at 1-20.
+
+MIA 27: Miami keeps it at 1-14; at 15-30 it goes to Charlotte.
+MIA 28: It goes to Charlotte, unprotected, if Miami's 2027 pick did not go there.
+MIA 30: It is in a swap with Milwaukee and Portland; Miami ends up with the worst of the three picks.
+
+MIL 27: It is pooled with New Orleans' pick. New Orleans takes the better one and Atlanta the other if it lands 5-30; Milwaukee keeps none.
+MIL 28: Portland can swap for it, and Washington then holds a further swap right; Milwaukee ends up with one of the lesser picks in the group.
+MIL 29: It is pooled with Boston's and Portland's picks. Portland takes the best and the worst, Washington the middle one, and Milwaukee keeps none.
+MIL 30: It is in a swap with Portland and Miami. Portland takes the better of Milwaukee's and its own; Milwaukee gets the better of what is left and Miami's.
+
+MIN 27: It is pooled with Cleveland's and Utah's picks (Utah's only if outside the top 5). The best goes to Memphis, the middle to Utah and the worst to Phoenix; Minnesota keeps none.
+MIN 28: Charlotte can swap its own pick for this one.
+MIN 29: Minnesota keeps it at 1-5. At 6-30 it is pooled with Cleveland's and Utah's picks and goes to Utah or Charlotte.
+MIN 30: Minnesota keeps it at No. 1. Otherwise it is in a swap with San Antonio and Dallas, and Charlotte holds a swap right as well.
+
+NOP 27: It is pooled with Milwaukee's pick. New Orleans keeps the better one, and the other goes to Atlanta if it lands 5-30.
+
+NYK 28: It is in a multi-team swap with Brooklyn, Phoenix and Philadelphia; New York ends up with the middle or worst pick of its group.
+
+OKC 27: It is in a swap pool with Denver (6-30) and the Clippers; Oklahoma City keeps the best one or two.
+OKC 27SAS: Oklahoma City gets it only if it lands 17-30; at 1-16 it goes to Sacramento.
+OKC 28: Oklahoma City can swap it for Dallas' pick.
+OKC 28DEN: Oklahoma City gets it only if it lands 6-30 and Denver still owes a first.
+OKC 29DEN: Oklahoma City gets it only if it lands 6-30 and Denver still owes a first.
+OKC 30DEN: Oklahoma City gets it only if it lands 6-30, Denver still owes a first, and the earlier one was sent by 2028.
+
+ORL 29: Orlando keeps it at 1-2; at 3-30 Memphis can swap for it.
+
+PHI 28: Philadelphia keeps it at 1-8 in some cases. Otherwise it is part of a large swap with Boston, San Antonio, the Clippers, Brooklyn, New York, Phoenix and Washington.
+PHI 29: Philadelphia can swap it for the Clippers' pick if theirs lands 4-30.
+
+PHX 27UTA: Phoenix gets the worst of Utah's (only if outside the top 5), Cleveland's and Minnesota's picks.
+PHX 28: It is in a multi-team swap with Philadelphia (9-30), Washington, Brooklyn and New York; Phoenix ends up with the worst pick of the group.
+PHX 29: It is pooled with Dallas' and Houston's picks. Houston takes the best two and Brooklyn the other; Phoenix keeps none of them.
+PHX 30: It is in a swap with Washington and Memphis; Phoenix ends up with the worst of the three picks.
+
+POR 28: Portland can swap it for Milwaukee's pick, after which Washington holds a swap right with Milwaukee.
+POR 29: It is pooled with Boston's and Milwaukee's picks. Portland gets the best and the worst of the three, and Washington the middle one.
+POR 30: Portland can swap it for Milwaukee's pick and keeps the better of the two.
+
+SAC 27SAS: Sacramento gets it only if it lands 1-16; at 17-30 it goes to Oklahoma City.
+SAC 31: San Antonio can swap its own pick for this one.
+
+SAS 27: It goes to Sacramento at 1-16 or to Oklahoma City at 17-30; San Antonio keeps none.
+SAS 28: San Antonio can swap it for Boston's pick if Boston's lands 2-30.
+SAS 30: San Antonio gets the best of its own, Dallas' and Minnesota's (2-30) picks.
+SAS 31: San Antonio can swap it for Sacramento's pick.
+
+TOR 27: It is in a swap pool with the Clippers, Denver (6-30) and Oklahoma City; Toronto ends up with the worst pick of the group.
+
+UTA 27: It is pooled with Cleveland's and Minnesota's picks, and counts only if outside the top 5. Memphis takes the best, Utah keeps the middle one and Phoenix gets the worst.
+UTA 28: Utah gets the best of its own, Cleveland's and the Lakers' picks.
+UTA 29: Utah gets the best one or two of its own, Cleveland's and Minnesota's (6-30) picks; Charlotte gets the worst.
+UTA 30: Utah can swap it for the Lakers' pick.
+
+WAS 27: It is Washington's own, with a condition attached if it lands No. 1.
+WAS 28: It is in two linked swaps, one with Milwaukee and Portland and one with Brooklyn, Philadelphia (9-30) and Phoenix; Washington gets the better end of both.
+WAS 29POR: Washington gets the middle pick of Portland's, Boston's and Milwaukee's.
+WAS 30: Washington gets the better of its own and Phoenix's picks, after which Memphis can swap in.

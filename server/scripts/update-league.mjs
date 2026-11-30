@@ -271,6 +271,24 @@ function readPicks() {
     picks.sort((a, b) => a.year - b.year || a.round - b.round);
     byTeam[team] = picks;
   }
+
+  // What each conditional first depends on, from scripts/pick-terms-2026-27.txt.
+  const termsFile = join(dirname(fileURLToPath(import.meta.url)), 'pick-terms-2026-27.txt');
+  for (const line of readFileSync(termsFile, 'utf8').split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const m = line.match(/^([A-Z]{3}) (\d\d)([A-Z]{3})?: (.+)$/);
+    if (!m) throw new Error(`Can't read pick terms line: ${line}`);
+    const [, team, yy, original = team, terms] = m;
+    const pick = (byTeam[team] ?? []).find(
+      (p) => p.round === 1 && p.conditional && p.year === 2000 + Number(yy) && p.originalTeam === original,
+    );
+    if (!pick) throw new Error(`Pick terms for a pick that isn't a conditional first: ${line}`);
+    pick.protection = terms.trim();
+  }
+  const missing = Object.entries(byTeam).flatMap(([team, picks]) =>
+    picks.filter((p) => p.round === 1 && p.conditional && !p.protection).map((p) => `${team} ${p.year} ${p.originalTeam}`),
+  );
+  if (missing.length) throw new Error(`Conditional firsts with no terms: ${missing.join(', ')}`);
   return byTeam;
 }
 
@@ -365,7 +383,8 @@ for (const t of teams) {
   lines.push(`      picks: [`);
   for (const p of picks) {
     const flag = p.conditional ? ', conditional: true' : p.frozen ? ', frozen: true' : '';
-    lines.push(`        { year: ${p.year}, round: ${p.round}, originalTeam: '${p.originalTeam}'${flag} },`);
+    const terms = p.protection ? `, protection: ${str(p.protection)}` : '';
+    lines.push(`        { year: ${p.year}, round: ${p.round}, originalTeam: '${p.originalTeam}'${flag}${terms} },`);
   }
   lines.push(`      ],`, `    },`);
 }

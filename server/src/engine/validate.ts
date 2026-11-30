@@ -157,7 +157,9 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
           });
         } else if (owned.conditional) {
           unchecked.push(
-            `${possessive(from.name)} claim to the ${pickName(pick)} comes with protections or swap rights, which I don't check.`,
+            owned.protection
+              ? `${possessive(from.name)} ${pickName(pick)} is conditional. ${owned.protection} I don't check whether the trade fits those terms.`
+              : `${possessive(from.name)} claim to the ${pickName(pick)} comes with protections or swap rights, which I don't check.`,
           );
         }
       }

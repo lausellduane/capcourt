@@ -92,7 +92,17 @@ test('frozen picks cannot be traded, and conditional ones are flagged as not che
 
   const conditional = validated(await say('Warriors send a 2030 first to the Bulls for a 2033 second'));
   assert.equal(conditional.result.valid, true);
-  assert.match(conditional.result.unchecked.join(' '), /Golden State Warriors' claim to the 2030 first-round pick/);
+  // The warning says what the pick actually depends on.
+  assert.match(
+    conditional.result.unchecked.join(' '),
+    /Golden State Warriors' 2030 first-round pick \(GSW\) is conditional\. Golden State keeps it at 1-20; at 21-30 it goes to Memphis\./,
+  );
+  // Every conditional first carries its terms; seconds keep the general warning.
+  for (const team of Object.values(currentLeague.teams)) {
+    for (const pick of team.picks ?? []) {
+      if (pick.round === 1 && pick.conditional) assert.ok(pick.protection, `${team.id} ${pick.year} ${pick.originalTeam}`);
+    }
+  }
 });
 
 test('all 30 teams are there, and players are found on the team they play for now', async () => {
@@ -286,4 +296,42 @@ test('a bare year answers "which year is that pick?"', async () => {
   );
   const pick = answered.proposal.transfers.find((t) => t.asset.kind === 'pick');
   assert.deepEqual(pick?.asset, { kind: 'pick', year: 2030, round: 1, originalTeam: 'MIA' });
+});
+
+test('a misheard name is asked about by itself, and the answers that follow are understood', async () => {
+  const turn = (text: string, pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, pending, date: '2026-11-29' }, currentLeague, rules);
+  const clarify = (t: TurnResult) => {
+    assert.equal(t.status, 'clarify', t.reply);
+    return t as Extract<TurnResult, { status: 'clarify' }>;
+  };
+
+  // The recognizer heard "Nikola Jovic" as "lego", run together with the next player.
+  const first = clarify(
+    await turn('the Miami Heat trade lego Andrew Wiggins and a first round pick to the Brooklyn Nets for Michael Porter Jr'),
+  );
+  assert.match(first.reply, /couldn't find a player called "lego"\./);
+
+  // A fuller sentence as the answer, with the name misheard again but sounding right.
+  const second = clarify(await turn('I sent Nikola Jovovich', first.pending));
+  // The name is settled, so the next question is about the pick, on the corrected sentence.
+  assert.match(second.reply, /Which year is the Heat first-round pick/);
+  assert.equal(second.pending?.pickYear, true);
+
+  const third = validated(await turn('2027', second.pending));
+  assert.deepEqual(players(third), [
+    'MIA>BKN nikola-jovic',
+    'MIA>BKN andrew-wiggins',
+    'MIA>BKN pick',
+    'BKN>MIA michael-porter',
+  ]);
+
+  // An answer that still matches nobody keeps the original question open.
+  const stillLost = clarify(await turn('Zzyzx Qwerty', first.pending));
+  const recovered = clarify(await turn('Nikola Jovic', stillLost.pending));
+  assert.match(recovered.reply, /Which year/);
+
+  // A made-up player is asked about whole, not picked apart into other players.
+  const stranger = clarify(await turn('John Smithers to the Nets for Michael Porter Jr'));
+  assert.match(stranger.reply, /couldn't find a player called "john smithers"/);
 });

@@ -29,6 +29,7 @@ export interface DraftPick {
   round: 1 | 2;
   /** Team whose draft position the pick is. */
   originalTeam: TeamId;
+  /** In plain words, what a conditional pick depends on: who keeps or gets it, and when. */
   protection?: string;
   /** The team's claim depends on protections, a swap, or another pick conveying. */
   conditional?: boolean;

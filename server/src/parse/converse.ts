@@ -5,6 +5,7 @@ import type { Suggestion } from '../suggest.ts';
 import type { League, TeamId, TradeProposal, ValidationResult } from '../types.ts';
 import type { Extractor } from './claude.ts';
 import { interpretTrade } from './interpret.ts';
+import { resolvePlayer } from './players.ts';
 import { speak } from './speak.ts';
 
 /** One direction of a trade, with names filled in for display. */
@@ -102,6 +103,20 @@ export function evaluate(proposal: TradeProposal, league: League): Evaluation {
   };
 }
 
+/**
+ * The player's name inside an answer like "I said Nikola Jovic" or "no, it was
+ * Jovic": the longest ending of the answer that matches a player. Falls back
+ * to the whole answer.
+ */
+function nameIn(answer: string, league: League): string {
+  const words = answer.trim().replace(/[.!?]+$/, '').split(/\s+/);
+  for (let start = 0; start < words.length; start++) {
+    const candidate = words.slice(start).join(' ');
+    if (resolvePlayer(candidate, league).status !== 'unknown') return candidate;
+  }
+  return words.join(' ');
+}
+
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** One turn of the conversation: utterance in, validated trade and spoken reply out. */
@@ -149,12 +164,14 @@ export async function handleTurn(
 
   // The last turn asked "who did you mean?" and this one isn't a trade by
   // itself, so read it as the answer: put the name into the original sentence.
-  const answer = input.text.replace(/^(?:i meant|i mean|i said|it's|its|it is|no|sorry)[, ]+/i, '').trim();
+  const answer = nameIn(input.text, league);
   const corrected = pending.text.replace(new RegExp(escapeRegExp(pending.unknown), 'i'), answer);
   if (corrected === pending.text) return direct;
 
   const retried = await attempt(corrected);
-  if (retried.status === 'validated') return retried;
-  // Still unresolved: keep pointing at the original sentence so the next answer can fix it.
-  return retried.pending ? { ...retried, pending } : retried;
+  if (retried.status === 'validated' || !retried.pending) return retried;
+  // The answer itself wasn't recognised: keep pointing at the original sentence
+  // so the next answer can fix it. Any other question is about the corrected sentence.
+  const sameGap = !retried.pending.pickYear && answer.toLowerCase().includes(retried.pending.unknown.toLowerCase());
+  return sameGap ? { ...retried, pending } : retried;
 }

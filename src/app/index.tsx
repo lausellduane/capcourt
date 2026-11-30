@@ -438,7 +438,7 @@ export default function TradeMicScreen() {
 
               {result.unchecked.length > 0 && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>NOT CHECKED (MISSING DATA)</Text>
+                  <Text style={styles.sectionTitle}>NOT CHECKED</Text>
                   {result.unchecked.map((item, i) => (
                     <Text key={i} style={styles.bulletMuted}>
                       • {item}

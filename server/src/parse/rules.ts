@@ -3,7 +3,7 @@ import type { Extractor } from './claude.ts';
 import { ALL_IN_TRADE } from './interpret.ts';
 import type { SpokenTrade } from './interpret.ts';
 import { resolvePlayer } from './players.ts';
-import { resolveTeam } from './teams.ts';
+import { normalize, resolveTeam } from './teams.ts';
 
 // A free, offline stand-in for the language model. It understands a fixed set
 // of phrasings and asks the user to rephrase anything else:
@@ -200,25 +200,56 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
 
   /**
    * Speech has no commas: "Nikola Jovic Andrew Wiggins" arrives as one name.
-   * When a name matches nobody, it is split into the fewest names that each match someone.
+   * When a name matches nobody, it is split into the names it contains. Words
+   * that match nobody are left as their own name ("lego Andrew Wiggins" is
+   * "lego" and Andrew Wiggins), so the question can be about just that word.
    */
   const splitRun = (name: string, team?: TeamId): string[] => {
     const known = (n: string) => resolvePlayer(n, league, team).status !== 'unknown';
     const words = name.split(' ');
     if (words.length < 2 || known(name)) return [name];
-    // best[i] is the fewest names that cover the first i words.
-    const best: (string[] | undefined)[] = [[]];
+    // A lone word must be spelled as part of a real name and point at exactly one player:
+    // "John" could be anyone, and a near-miss of one word is too easy to hit by accident.
+    const spelled = (word: string) =>
+      Object.values(league.teams).some((t) =>
+        t.roster.some((p) => normalize(p.name).split(' ').includes(word)),
+      );
+    const part = (n: string) =>
+      n.includes(' ') ? known(n) : spelled(n) && resolvePlayer(n, league, team).status === 'found';
+
+    interface Split {
+      names: string[];
+      /** Words that matched nobody; fewer is better, then fewer names. */
+      stray: number;
+      /** The last name is a run of unmatched words still being collected. */
+      open: boolean;
+    }
+    const better = (a: Split, b: Split | undefined) =>
+      !b || a.stray < b.stray || (a.stray === b.stray && a.names.length < b.names.length);
+    const best: (Split | undefined)[] = [{ names: [], stray: 0, open: false }];
     for (let end = 1; end <= words.length; end++) {
+      // This word matches nobody: it joins the unmatched run before it.
+      const prev = best[end - 1];
+      if (prev) {
+        const names = prev.open
+          ? [...prev.names.slice(0, -1), `${prev.names[prev.names.length - 1]} ${words[end - 1]}`]
+          : [...prev.names, words[end - 1]];
+        best[end] = { names, stray: prev.stray + 1, open: true };
+      }
+      // Or the last few words are a player.
       for (let start = Math.max(0, end - 4); start < end; start++) {
         const before = best[start];
-        if (!before) continue;
         const chunk = words.slice(start, end).join(' ');
-        if (!known(chunk)) continue;
-        const current = best[end];
-        if (!current || before.length + 1 < current.length) best[end] = [...before, chunk];
+        if (!before || !part(chunk)) continue;
+        const candidate = { names: [...before.names, chunk], stray: before.stray, open: false };
+        if (better(candidate, best[end])) best[end] = candidate;
       }
     }
-    return best[words.length] ?? [name];
+    const split = best[words.length];
+    if (!split || split.stray === words.length) return [name];
+    // Beside an unmatched word, only a full name counts: "John Smithers" is not John plus a stray.
+    if (split.stray > 0 && split.names.some((n) => known(n) && !n.includes(' '))) return [name];
+    return split.names;
   };
 
   /** A spoken list of assets; `team` is who is sending them, when the sentence said. */
