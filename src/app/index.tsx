@@ -15,6 +15,7 @@ import {
   Bookmark,
   CheckCircle2,
   Mic,
+  Palette,
   RotateCcw,
   Send,
   Square,
@@ -27,6 +28,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
+import { openTeamPicker, useTheme } from '../favorite';
 import { Appear, Aurora, Pop, PressScale, PulseRings, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 
@@ -126,6 +128,8 @@ export default function TradeMicScreen() {
       setBusy(false);
     }
   };
+
+  const theme = useTheme();
 
   // ---- Saved trades ----
   const savedTrades = useSavedTrades();
@@ -272,7 +276,7 @@ export default function TradeMicScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Aurora />
+      <Aurora accent={theme.accent} second={theme.second} />
       <KeyboardAvoidingView
         style={styles.container}
         // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
@@ -283,13 +287,20 @@ export default function TradeMicScreen() {
           <View>
             <View style={styles.titleRow}>
               <SplitText text="TradeMic" by="letter" style={styles.title} />
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>NBA</Text>
+              <View style={[styles.badge, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.badgeText, { color: theme.onAccent }]}>{theme.team?.id ?? 'NBA'}</Text>
               </View>
             </View>
             <Text style={styles.subtitle}>Talk through a trade. Get the CBA verdict.</Text>
           </View>
           <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={openTeamPicker}
+              accessibilityLabel={theme.team ? `Favorite team: ${theme.team.name}. Change it` : 'Pick your favorite team'}
+            >
+              <Palette size={20} color={theme.team ? theme.accent : COLORS.text} />
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.iconButton}
               onPress={toggleMute}
@@ -331,17 +342,17 @@ export default function TradeMicScreen() {
             <Appear key={turn.id}>
               {turn.you && turn.reusable ? (
                 <TouchableOpacity
-                  style={styles.youBubble}
+                  style={[styles.youBubble, { backgroundColor: theme.accentDark }]}
                   onPress={() => reuse(turn.you)}
                   accessibilityRole="button"
                   accessibilityLabel={`Reuse: ${turn.you}`}
                   accessibilityHint="Puts this back in the text box"
                 >
-                  <Text style={styles.youText}>{turn.you}</Text>
+                  <Text style={[styles.youText, { color: theme.onAccentDark }]}>{turn.you}</Text>
                 </TouchableOpacity>
               ) : turn.you ? (
-                <View style={styles.youBubble}>
-                  <Text style={styles.youText}>{turn.you}</Text>
+                <View style={[styles.youBubble, { backgroundColor: theme.accentDark }]}>
+                  <Text style={[styles.youText, { color: theme.onAccentDark }]}>{turn.you}</Text>
                 </View>
               ) : null}
               <View style={[styles.replyBubble, toneStyles[turn.tone]]}>
@@ -375,8 +386,8 @@ export default function TradeMicScreen() {
                   >
                     <Bookmark
                       size={20}
-                      color={savedCopy ? COLORS.heat : COLORS.textMuted}
-                      fill={savedCopy ? COLORS.heat : 'none'}
+                      color={savedCopy ? theme.accent : COLORS.textMuted}
+                      fill={savedCopy ? theme.accent : 'none'}
                     />
                   </TouchableOpacity>
                 </View>
@@ -386,7 +397,7 @@ export default function TradeMicScreen() {
                 <View key={`${leg.from}-${leg.to}`} style={styles.leg}>
                   <View style={styles.legHeader}>
                     <Text style={styles.legTeam}>{leg.fromName}</Text>
-                    <ArrowRight size={15} color={COLORS.heat} />
+                    <ArrowRight size={15} color={theme.accent} />
                     <Text style={styles.legTeam}>{leg.toName}</Text>
                   </View>
                   {leg.assets.map((asset, i) => (
@@ -433,11 +444,11 @@ export default function TradeMicScreen() {
 
               {evaluation.suggestions.length > 0 && (
                 <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: COLORS.heat }]}>TAP A FIX TO APPLY IT</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.accent }]}>TAP A FIX TO APPLY IT</Text>
                   {evaluation.suggestions.map((suggestion, i) => (
                     <PressScale
                       key={i}
-                      style={styles.suggestion}
+                      style={[styles.suggestion, { borderColor: theme.accentDark, backgroundColor: theme.accentSoft }]}
                       onPress={() => applySuggestion(suggestion)}
                       disabled={busy}
                       accessibilityRole="button"
@@ -452,7 +463,7 @@ export default function TradeMicScreen() {
 
           {busy && (
             <View style={styles.busy}>
-              <ActivityIndicator color={COLORS.heat} />
+              <ActivityIndicator color={theme.accent} />
               <Text style={styles.busyText}>Checking the CBA…</Text>
             </View>
           )}
@@ -483,18 +494,18 @@ export default function TradeMicScreen() {
             />
             <PulseRings
               size={56}
-              color={listening ? COLORS.recording : COLORS.heat}
+              color={listening ? COLORS.recording : theme.accent}
               strong={listening}
               off={busy || Boolean(typed.trim())}
             >
             {typed.trim() ? (
               <TouchableOpacity
-                style={styles.roundButton}
+                style={[styles.roundButton, { backgroundColor: theme.accent }]}
                 onPress={sendTyped}
                 disabled={busy}
                 accessibilityLabel="Send"
               >
-                <Send size={22} color="#fff" />
+                <Send size={22} color={theme.onAccent} />
               </TouchableOpacity>
             ) : listening ? (
               <TouchableOpacity
@@ -506,12 +517,12 @@ export default function TradeMicScreen() {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                style={styles.roundButton}
+                style={[styles.roundButton, { backgroundColor: theme.accent }]}
                 onPress={startListening}
                 disabled={busy}
                 accessibilityLabel="Speak a trade"
               >
-                <Mic size={24} color="#fff" />
+                <Mic size={24} color={theme.onAccent} />
               </TouchableOpacity>
             )}
             </PulseRings>

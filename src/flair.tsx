@@ -70,12 +70,12 @@ function Blob({ color, size, x, y, drift, duration }: BlobProps) {
 }
 
 /** Fills its parent, behind everything, and ignores touches. */
-export function Aurora() {
+export function Aurora({ accent = COLORS.heat, second = '#ff2d55' }: { accent?: string; second?: string }) {
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-      <Blob color={COLORS.heat} size={420} x={0.1} y={0.02} drift={36} duration={9000} />
-      <Blob color="#ff2d55" size={360} x={0.95} y={0.2} drift={30} duration={12000} />
-      <Blob color="#7c3aed" size={380} x={0.75} y={0.98} drift={34} duration={14000} />
+      <Blob color={accent} size={420} x={0.1} y={0.02} drift={36} duration={9000} />
+      <Blob color={second} size={360} x={0.95} y={0.2} drift={30} duration={12000} />
+      <Blob color={accent} size={380} x={0.75} y={0.98} drift={34} duration={14000} />
     </View>
   );
 }

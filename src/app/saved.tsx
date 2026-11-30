@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Trash2, XCircle } from 'lucide-react-native';
 import { openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
+import { useTheme } from '../favorite';
 import { Appear, Aurora, PressScale, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 
@@ -14,6 +15,7 @@ const savedOn = (iso: string) =>
 export default function SavedTradesScreen() {
   const trades = useSavedTrades();
   const router = useRouter();
+  const theme = useTheme();
 
   const open = (trade: SavedTrade) => {
     openSaved(trade);
@@ -22,7 +24,7 @@ export default function SavedTradesScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Aurora />
+      <Aurora accent={theme.accent} second={theme.second} />
       <View style={styles.container}>
         <View style={styles.header}>
           <SplitText text="Saved trades" by="letter" style={styles.title} stagger={30} />
@@ -51,7 +53,7 @@ export default function SavedTradesScreen() {
                 <View key={`${leg.from}-${leg.to}`} style={styles.leg}>
                   <View style={styles.legHeader}>
                     <Text style={styles.legTeam}>{leg.fromName}</Text>
-                    <ArrowRight size={15} color={COLORS.heat} />
+                    <ArrowRight size={15} color={theme.accent} />
                     <Text style={styles.legTeam}>{leg.toName}</Text>
                   </View>
                   {leg.assets.map((asset, i) => (
@@ -65,12 +67,12 @@ export default function SavedTradesScreen() {
 
               <View style={styles.actions}>
                 <PressScale
-                  style={styles.openButton}
+                  style={[styles.openButton, { backgroundColor: theme.accent }]}
                   onPress={() => open(saved)}
                   accessibilityRole="button"
                   accessibilityLabel="Open this trade"
                 >
-                  <Text style={styles.openText}>Open</Text>
+                  <Text style={[styles.openText, { color: theme.onAccent }]}>Open</Text>
                 </PressScale>
                 <TouchableOpacity
                   style={styles.removeButton}
