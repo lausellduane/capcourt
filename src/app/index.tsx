@@ -43,6 +43,8 @@ const COLORS = {
 interface Turn {
   id: number;
   you: string;
+  /** False when `you` is a tapped suggestion, not something that can be sent again as text. */
+  reusable: boolean;
   reply: string;
   tone: 'valid' | 'invalid' | 'question' | 'error';
 }
@@ -63,6 +65,9 @@ export default function TradeMicScreen() {
   const [muted, setMuted] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
+  const inputRef = useRef<TextInput>(null);
+  // Where the up and down arrows are in the earlier entries; null while writing a new one.
+  const recall = useRef<{ index: number; draft: string } | null>(null);
   const nextId = useRef(1);
   // The latest trade, read inside callbacks without re-creating them.
   const evaluationRef = useRef<Evaluation | null>(null);
@@ -84,20 +89,20 @@ export default function TradeMicScreen() {
     });
   }, []);
 
-  const respond = useCallback((you: string, reply: string, tone: Turn['tone']) => {
-    setTurns((prev) => [...prev, { id: nextId.current++, you, reply, tone }]);
+  const respond = useCallback((you: string, reply: string, tone: Turn['tone'], reusable = true) => {
+    setTurns((prev) => [...prev, { id: nextId.current++, you, reusable, reply, tone }]);
     if (!mutedRef.current) Speech.speak(reply, { language: 'en-US' });
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, []);
 
   const show = useCallback(
-    (you: string, result: TurnResult) => {
+    (you: string, result: TurnResult, reusable = true) => {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
       if (result.status === 'validated') {
         setEvaluation(result);
-        respond(you, result.reply, result.result.valid ? 'valid' : 'invalid');
+        respond(you, result.reply, result.result.valid ? 'valid' : 'invalid', reusable);
       } else {
-        respond(you, result.reply, 'question');
+        respond(you, result.reply, 'question', reusable);
       }
     },
     [respond],
@@ -124,11 +129,42 @@ export default function TradeMicScreen() {
     Speech.stop();
     setBusy(true);
     try {
-      show(suggestion.description, await validate(suggestion.proposal));
+      show(suggestion.description, await validate(suggestion.proposal), false);
     } catch (e) {
-      respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error');
+      respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error', false);
     } finally {
       setBusy(false);
+    }
+  };
+
+  // ---- Earlier entries ----
+  /** Puts an earlier entry back in the text box, ready to edit or send again. */
+  const reuse = (text: string) => {
+    recall.current = null;
+    setTyped(text);
+    inputRef.current?.focus();
+  };
+
+  /** Up and down arrows (on a keyboard that has them) step through earlier entries. */
+  const stepThroughEntries = (key: string) => {
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+    const entries = turns.filter((t) => t.reusable && t.you).map((t) => t.you);
+    if (entries.length === 0) return;
+    const at = recall.current;
+    if (key === 'ArrowUp') {
+      const index = at ? Math.max(at.index - 1, 0) : entries.length - 1;
+      recall.current = { index, draft: at ? at.draft : typed };
+      setTyped(entries[index]);
+    } else if (at) {
+      // Past the newest entry is whatever was being written before.
+      const index = at.index + 1;
+      if (index >= entries.length) {
+        recall.current = null;
+        setTyped(at.draft);
+      } else {
+        recall.current = { ...at, index };
+        setTyped(entries[index]);
+      }
     }
   };
 
@@ -205,6 +241,7 @@ export default function TradeMicScreen() {
 
   const sendTyped = () => {
     const text = typed;
+    recall.current = null;
     setTyped('');
     void submit(text);
   };
@@ -271,7 +308,17 @@ export default function TradeMicScreen() {
           {/* CONVERSATION */}
           {turns.map((turn) => (
             <View key={turn.id}>
-              {turn.you ? (
+              {turn.you && turn.reusable ? (
+                <TouchableOpacity
+                  style={styles.youBubble}
+                  onPress={() => reuse(turn.you)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Reuse: ${turn.you}`}
+                  accessibilityHint="Puts this back in the text box"
+                >
+                  <Text style={styles.youText}>{turn.you}</Text>
+                </TouchableOpacity>
+              ) : turn.you ? (
                 <View style={styles.youBubble}>
                   <Text style={styles.youText}>{turn.you}</Text>
                 </View>
@@ -382,9 +429,14 @@ export default function TradeMicScreen() {
           )}
           <View style={styles.dockRow}>
             <TextInput
+              ref={inputRef}
               style={styles.input}
               value={typed}
-              onChangeText={setTyped}
+              onChangeText={(text) => {
+                recall.current = null;
+                setTyped(text);
+              }}
+              onKeyPress={(e) => stepThroughEntries(e.nativeEvent.key)}
               placeholder="Or type a trade"
               placeholderTextColor={COLORS.textMuted}
               returnKeyType="send"

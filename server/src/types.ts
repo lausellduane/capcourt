@@ -119,6 +119,8 @@ export interface Issue {
   code: IssueCode;
   severity: 'violation' | 'warning';
   teamId?: TeamId;
+  /** The player the issue is about, when it is about one player. */
+  playerId?: string;
   message: string;
   /** Numbers behind the message, e.g. how much salary must be cut. */
   data?: Record<string, number>;

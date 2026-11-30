@@ -214,3 +214,38 @@ test('saying a player waives his trade bonus takes it out of the salary count', 
   assert.equal(bulls?.incomingSalary, find('derrick-white').salary);
   assert.ok(!codes(waived).includes('SALARY_MISMATCH'));
 });
+
+test('a failed trade comes with fixes the engine has checked', async () => {
+  // A player who can't be traded yet: a teammate goes in his place, nearest salary first.
+  const restricted = validated(await say('Vanderbilt to the Jazz for Nurkic'));
+  assert.deepEqual(codes(restricted), ['NOT_YET_TRADABLE']);
+  assert.ok(restricted.suggestions.length > 0);
+  assert.match(restricted.suggestions[0].description, /Utah Jazz sends Ace Bailey .* instead of Jusuf Nurkic/);
+  assert.match(restricted.reply, /Two ways to fix it/);
+
+  // When no single change is enough, several together are tried, without dropping the player asked for.
+  const lopsided = validated(await say('Vanderbilt to the Jazz for Markkanen'));
+  assert.equal(lopsided.result.valid, false);
+  assert.ok(lopsided.suggestions.length > 0);
+  for (const s of lopsided.suggestions) {
+    assert.match(s.description, /, and /);
+    assert.doesNotMatch(s.description, /keeps Lauri Markkanen/);
+  }
+
+  // Sacramento would be a player over the limit, and one player back puts Miami over its hard cap:
+  // it takes two cheap Kings going to Miami and one more Heat player going back.
+  const roster = validated(await say('Nikola Jovic and Andrew Wiggins for Zach LaVine'));
+  assert.deepEqual(codes(roster), ['ROSTER_OVER']);
+  assert.match(
+    roster.suggestions[0].description,
+    /^Sacramento Kings adds .+ and .+ going to Miami Heat, and Miami Heat adds .+ going to Sacramento Kings\.$/,
+  );
+  assert.equal(roster.suggestions[0].proposal.transfers.length, 6);
+
+  // Every suggestion is itself a legal trade.
+  for (const turn of [restricted, lopsided, roster]) {
+    for (const s of turn.suggestions) {
+      assert.equal(s.result.valid, true, s.description);
+    }
+  }
+});

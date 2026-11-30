@@ -32,6 +32,8 @@ export function speak(result: ValidationResult, suggestions: Suggestion[], leagu
       parts.push(`One fix: ${suggestions[0].description}`);
     } else if (suggestions.length > 1) {
       parts.push(`Two ways to fix it: ${suggestions[0].description} Or, ${suggestions[1].description}`);
+    } else {
+      parts.push("I couldn't find a small change that fixes it.");
     }
   }
 

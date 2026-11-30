@@ -8,39 +8,76 @@ export interface Suggestion {
   result: ValidationResult;
 }
 
-const SALARY_CODES = new Set([
+/** Problems a team can fix by sending out another player or taking back one fewer. */
+const TEAM_CODES = new Set([
   'SALARY_MISMATCH',
   'NO_MATCHING_SALARY',
   'FIRST_APRON_TAKEBACK',
   'SECOND_APRON_AGGREGATION',
+  'AGGREGATION_RESTRICTED',
   'HARD_CAP',
+  'ROSTER_OVER',
 ]);
 
-/**
- * For an invalid trade, finds one-move changes that make it valid: a team
- * with a salary problem either adds one more player or takes back one fewer.
- * Every suggestion has been re-validated by the engine.
- */
-export function suggestFixes(proposal: TradeProposal, league: League, limit = 5): Suggestion[] {
-  const base = validateTrade(proposal, league);
-  if (base.valid) return [];
+/** Problems with one player that only leaving him out of the trade can fix. */
+const PLAYER_CODES = new Set(['NO_TRADE_CLAUSE', 'NOT_YET_TRADABLE']);
 
-  const troubled = new Set<TeamId>();
-  for (const issue of base.issues) {
-    if (issue.teamId && SALARY_CODES.has(issue.code)) troubled.add(issue.teamId);
-  }
+interface Move {
+  description: string;
+  proposal: TradeProposal;
+  /** Salary changed by the move; smaller moves are suggested first. */
+  size: number;
+  /** Takes a player out of the deal without replacing him. */
+  drops?: boolean;
+  /** Set when the move adds a player, so several adds can be said as one sentence. */
+  adds?: { team: string; partner: string; player: string };
+}
+
+/** Every single change worth trying on a trade that failed with `result`. */
+function movesFor(proposal: TradeProposal, result: ValidationResult, league: League): Move[] {
+  const date = proposal.date ?? new Date().toISOString().slice(0, 10);
+  const moves: Move[] = [];
 
   const inTrade = new Set<string>();
   for (const t of proposal.transfers) {
     if (t.asset.kind === 'player') inTrade.add(t.asset.playerId);
   }
+  const available = (teamId: TeamId) =>
+    league.teams[teamId].roster.filter(
+      (p) =>
+        !inTrade.has(p.id) && !p.noTradeClause && !p.twoWay && !(p.tradableOn && p.tradableOn > date),
+    );
 
-  const found: (Suggestion & { size: number })[] = [];
-  const consider = (description: string, candidate: TradeProposal, size: number) => {
-    const result = validateTrade(candidate, league);
-    if (result.valid) found.push({ description, proposal: candidate, result, size });
-  };
+  // A player who can't be traded: send a teammate in his place.
+  for (const issue of result.issues) {
+    if (!issue.playerId || !PLAYER_CODES.has(issue.code)) continue;
+    const index = proposal.transfers.findIndex(
+      (t) => t.asset.kind === 'player' && t.asset.playerId === issue.playerId,
+    );
+    if (index < 0) continue;
+    const transfer = proposal.transfers[index];
+    const team = league.teams[transfer.from];
+    const blocked = team.roster.find((p) => p.id === issue.playerId);
+    if (!blocked) continue;
+    for (const player of available(transfer.from)) {
+      moves.push({
+        description: `${team.name} sends ${player.name} (${money(player.salary)}) instead of ${blocked.name}.`,
+        proposal: {
+          ...proposal,
+          transfers: proposal.transfers.map((t, i) =>
+            i === index ? { ...t, asset: { kind: 'player', playerId: player.id } } : t,
+          ),
+        },
+        size: Math.abs(player.salary - blocked.salary),
+      });
+    }
+  }
 
+  // A team with a salary or roster-size problem: add one more player, or take back one fewer.
+  const troubled = new Set<TeamId>();
+  for (const issue of result.issues) {
+    if (issue.teamId && TEAM_CODES.has(issue.code)) troubled.add(issue.teamId);
+  }
   for (const teamId of troubled) {
     const team = league.teams[teamId];
 
@@ -48,28 +85,33 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
     const sentToTeam = new Map<TeamId, number>();
     for (const t of proposal.transfers) {
       if (t.to !== teamId) continue;
+      const asset = t.asset;
       const salary =
-        t.asset.kind === 'player'
-          ? (league.teams[t.from]?.roster.find((p) => p.id === (t.asset as { playerId: string }).playerId)?.salary ?? 0)
+        asset.kind === 'player'
+          ? (league.teams[t.from]?.roster.find((p) => p.id === asset.playerId)?.salary ?? 0)
           : 0;
       sentToTeam.set(t.from, (sentToTeam.get(t.from) ?? 0) + salary);
     }
     const partner = [...sentToTeam.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 
     if (partner) {
-      for (const player of team.roster) {
-        if (inTrade.has(player.id) || player.noTradeClause || player.twoWay) continue;
-        consider(
-          `${team.name} adds ${player.name} (${money(player.salary)}) going to ${league.teams[partner].name}.`,
-          {
+      for (const player of available(teamId)) {
+        moves.push({
+          description: `${team.name} adds ${player.name} (${money(player.salary)}) going to ${league.teams[partner].name}.`,
+          proposal: {
             ...proposal,
             transfers: [
               ...proposal.transfers,
               { from: teamId, to: partner, asset: { kind: 'player', playerId: player.id } },
             ],
           },
-          player.salary,
-        );
+          size: player.salary,
+          adds: {
+            team: team.name,
+            partner: league.teams[partner].name,
+            player: `${player.name} (${money(player.salary)})`,
+          },
+        });
       }
     }
 
@@ -79,12 +121,102 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
       const from = league.teams[t.from];
       const player = from?.roster.find((p) => p.id === asset.playerId);
       if (!player) return;
-      consider(
-        `${from.name} keeps ${player.name} (${money(player.salary)}) instead of sending him to ${team.name}.`,
-        { ...proposal, transfers: proposal.transfers.filter((_, i) => i !== index) },
-        player.salary,
-      );
+      moves.push({
+        description: `${from.name} keeps ${player.name} (${money(player.salary)}) instead of sending him to ${team.name}.`,
+        proposal: { ...proposal, transfers: proposal.transfers.filter((_, i) => i !== index) },
+        size: player.salary,
+        drops: true,
+      });
     });
+  }
+
+  return moves;
+}
+
+/** The same trade whatever order its parts were added in. */
+const keyOf = (proposal: TradeProposal) =>
+  proposal.transfers
+    .map((t) => `${t.from}>${t.to}:${JSON.stringify(t.asset)}`)
+    .sort()
+    .join('|');
+
+/** One sentence for several changes made together. */
+function describe(moves: Move[]): string {
+  const clauses: string[] = [];
+  const adds = new Map<string, { team: string; partner: string; players: string[] }>();
+  for (const move of moves) {
+    if (!move.adds) {
+      clauses.push(move.description.replace(/\.$/, ''));
+      continue;
+    }
+    const key = `${move.adds.team}>${move.adds.partner}`;
+    let group = adds.get(key);
+    if (!group) {
+      group = { team: move.adds.team, partner: move.adds.partner, players: [] };
+      adds.set(key, group);
+    }
+    group.players.push(move.adds.player);
+  }
+  for (const { team, partner, players } of adds.values()) {
+    clauses.push(`${team} adds ${list(players)} going to ${partner}`);
+  }
+  // A comma between teams keeps "going to X and X adds" from running together.
+  return `${clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}` : clauses[0]}.`;
+}
+
+const list = (items: string[]) =>
+  items.length <= 1
+    ? (items[0] ?? '')
+    : `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} and ${items[items.length - 1]}`;
+
+/** How many changes may be combined, and how many trades may be checked looking for them. */
+const MAX_CHANGES = 3;
+const MAX_CHECKS = 40_000;
+
+/**
+ * For an invalid trade, finds small changes that make it valid: swapping out
+ * a player who can't be traded, adding a player, or taking back one fewer.
+ * One change is tried first, then two together, then three. Every suggestion
+ * has been re-validated by the engine.
+ */
+export function suggestFixes(proposal: TradeProposal, league: League, limit = 5): Suggestion[] {
+  const base = validateTrade(proposal, league);
+  if (base.valid) return [];
+
+  interface Attempt {
+    moves: Move[];
+    proposal: TradeProposal;
+    result: ValidationResult;
+  }
+  const found: (Suggestion & { size: number })[] = [];
+  const seen = new Set<string>([keyOf(proposal)]);
+  let frontier: Attempt[] = [{ moves: [], proposal, result: base }];
+
+  for (let changes = 1; changes <= MAX_CHANGES && found.length === 0; changes++) {
+    const next: Attempt[] = [];
+    for (const attempt of frontier) {
+      for (const move of movesFor(attempt.proposal, attempt.result, league)) {
+        // Dropping a player and changing something else is no longer the trade that was asked for.
+        if (move.drops && changes > 1) continue;
+        const key = keyOf(move.proposal);
+        if (seen.has(key)) continue;
+        if (seen.size >= MAX_CHECKS) break;
+        seen.add(key);
+        const moves = [...attempt.moves, move];
+        const result = validateTrade(move.proposal, league);
+        if (result.valid) {
+          found.push({
+            description: describe(moves),
+            proposal: move.proposal,
+            result,
+            size: moves.reduce((sum, m) => sum + m.size, 0),
+          });
+        } else if (!move.drops) {
+          next.push({ moves, proposal: move.proposal, result });
+        }
+      }
+    }
+    frontier = next;
   }
 
   // Smallest change to the original deal first.
