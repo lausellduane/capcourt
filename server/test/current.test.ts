@@ -385,3 +385,17 @@ test('a misheard name is asked about by itself, and the answers that follow are 
   const stranger = clarify(await turn('John Smithers to the Nets for Michael Porter Jr'));
   assert.match(stranger.reply, /couldn't find a player called "john smithers"/);
 });
+
+test('a fix for a four-team trade can send the added player to any team in the deal', async () => {
+  const turn = validated(
+    await say(
+      'Nikola Jovic and Andrew Wiggins to Sacramento. Malik Monk to the Pistons. Duncan Robinson to the Heat. Keegan Murray to the Clippers. Derrick Jones to Sacramento.',
+    ),
+  );
+  assert.equal(turn.result.valid, false);
+  // Sacramento must shed salary and a player, and the Clippers must send more out; routing
+  // those extra players only to each team's main partner makes the other side worse.
+  assert.ok(turn.suggestions.length > 0, turn.reply);
+  for (const s of turn.suggestions) assert.equal(s.result.valid, true, s.description);
+  assert.doesNotMatch(turn.reply, /couldn't find a small change/);
+});

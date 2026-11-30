@@ -121,7 +121,8 @@ function movesFor(proposal: TradeProposal, result: ValidationResult, league: Lea
   for (const teamId of troubled) {
     const team = league.teams[teamId];
 
-    // Send the extra player to whichever partner sends this team the most salary.
+    // The extra player can go to any other team in the trade; the partner that
+    // sends this team the most salary is tried first, as the likeliest home.
     const sentToTeam = new Map<TeamId, number>();
     for (const t of proposal.transfers) {
       if (t.to !== teamId) continue;
@@ -133,8 +134,10 @@ function movesFor(proposal: TradeProposal, result: ValidationResult, league: Lea
       sentToTeam.set(t.from, (sentToTeam.get(t.from) ?? 0) + salary);
     }
     const partner = [...sentToTeam.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const inDeal = [...new Set(proposal.transfers.flatMap((t) => [t.from, t.to]))].filter((t) => t !== teamId);
+    const destinations = partner ? [partner, ...inDeal.filter((t) => t !== partner)] : inDeal;
 
-    if (partner) {
+    for (const partner of destinations) {
       for (const player of available(teamId)) {
         moves.push({
           description: `${team.name} adds ${player.name} (${money(player.salary)}) going to ${league.teams[partner].name}.`,
@@ -212,6 +215,8 @@ const list = (items: string[]) =>
 /** How many changes may be combined, and how many trades may be checked looking for them. */
 const MAX_CHANGES = 3;
 const MAX_CHECKS = 40_000;
+/** How many half-fixed trades are carried forward to try a further change on. */
+const BEAM = 120;
 
 /**
  * For an invalid trade, finds small changes that make it valid: swapping out
@@ -256,7 +261,10 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
         }
       }
     }
-    frontier = next;
+    // Carry forward only the most promising: fewest problems left, then the smallest change.
+    const problems = (a: Attempt) => a.result.issues.filter((i) => i.severity === 'violation').length;
+    const size = (a: Attempt) => a.moves.reduce((sum, m) => sum + m.size, 0);
+    frontier = next.sort((a, b) => problems(a) - problems(b) || size(a) - size(b)).slice(0, BEAM);
   }
 
   // Smallest change to the original deal first.
