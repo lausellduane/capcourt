@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --watch src/server.ts",
+    "start": "node --watch --env-file-if-exists=.env.local src/server.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p .",
     "update-league": "node scripts/update-league.mjs"

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // The server's output is prefixed so it can be told apart from Expo's.
-const server = spawn(process.execPath, ['--watch', 'src/server.ts'], {
+const server = spawn(process.execPath, ['--watch', '--env-file-if-exists=.env.local', 'src/server.ts'], {
   cwd: join(root, 'server'),
   stdio: ['ignore', 'pipe', 'pipe'],
 });

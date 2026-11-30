@@ -26,7 +26,9 @@ If the message includes a current trade, the fan is editing it ("swap Christie f
 
 Some players can veto a trade, and some are owed a bonus when traded. If the fan says a player agrees to the deal ("Lillard consents", "he waives his no-trade clause"), list that player in consents. If the fan says a player gives up his trade bonus ("White waives his kicker"), list him in waivedTradeBonuses. Only list players the fan said this about in this message; earlier ones are remembered for you.
 
-Don't judge whether the trade is legal or sensible; the rules engine does that. Ask a clarifying question only when you genuinely can't tell who sends what.`;
+Never leave out something the fan said was in the trade. A word or two that matches no player is almost always a misheard name: work out which team is sending him from the rest of the sentence, then choose the player on that team whose name sounds most like it when said aloud, even if the spelling is far off. If no player on that team is a believable match, don't drop him and don't guess wildly: leave the transfers as you understand them and ask about that word in clarification.
+
+Don't judge whether the trade is legal or sensible; the rules engine does that. Otherwise, ask a clarifying question only when you genuinely can't tell who sends what.`;
 
 function rosterText(league: League): string {
   const lines = [`Season: ${league.season}`, 'Teams and rosters (id — name):'];

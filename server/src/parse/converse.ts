@@ -203,9 +203,30 @@ export async function handleTurn(
   // the year was never said, so no amount of understanding will find it.
   if (settled.status === 'validated' || !escalation || settled.pending?.pickYear) return settled;
 
+  // Say which words went unmatched, so they are treated as a misheard name and not skipped over.
+  const unmatched = settled.pending?.unknown;
+  if (unmatched && !fullSentence.includes('the fan answered:')) {
+    fullSentence += `
+
+(The words "${unmatched}" matched no player; they are probably a misheard name.)`;
+  }
+
+  // What the trade would be with those words simply left out. An answer that is no
+  // bigger than that has dropped the player, not found him, and is not accepted.
+  let withoutThem: number | undefined;
+  if (unmatched && !input.pending) {
+    const stripped = input.text.replace(new RegExp(escapeRegExp(unmatched), 'i'), ' ').replace(/\s+/g, ' ').trim();
+    const bare = await attempt(stripped).catch(() => undefined);
+    if (bare?.status === 'validated') withoutThem = bare.proposal.transfers.length;
+  }
+
   try {
     const second = await attemptWith(escalation.extract)(fullSentence);
     if (second.status === 'validated') {
+      if (withoutThem !== undefined && second.proposal.transfers.length <= withoutThem) {
+        escalation.onResult?.('no better');
+        return settled;
+      }
       escalation.onResult?.('solved');
       return second;
     }

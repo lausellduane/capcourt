@@ -442,7 +442,11 @@ test('the costlier extractor is used only on turns the rules cannot finish', asy
   // The rules stop at "lego"; the stand-in is asked once, and its trade is used.
   const garbled = 'the Miami Heat trade lego Andrew Wiggins to the Brooklyn Nets for Michael Porter Jr';
   const solved = validated(await turn(garbled));
-  assert.deepEqual(asked, [garbled]);
+  assert.equal(asked.length, 1);
+  // It is given the sentence, and told which words matched nobody.
+  const sent = String(asked[0]);
+  assert.ok(sent.startsWith(garbled));
+  assert.match(sent, /The words "lego" matched no player/);
   assert.deepEqual(players(solved), ['MIA>BKN nikola-jovic', 'MIA>BKN andrew-wiggins', 'BKN>MIA michael-porter']);
   assert.deepEqual(outcomes, ['solved']);
 
@@ -476,4 +480,34 @@ test('the costlier extractor is used only on turns the rules cannot finish', asy
   await turn('I mean Qwertyuiop', first.status === 'clarify' ? first.pending : undefined);
   assert.equal(asked.length, 1);
   assert.match(asked[0], /Zzyzx Qwerty to the Nets[\s\S]*the fan answered: I mean Qwertyuiop/);
+});
+
+test('an answer that just leaves the misheard player out is not accepted', async () => {
+  const garbled = 'the Miami Heat trade lego Andrew Wiggins to the Brooklyn Nets for Michael Porter Jr';
+  const move = (from: string, to: string, id: string) => ({
+    from,
+    to,
+    kind: 'player' as const,
+    player: id,
+    pickYear: null,
+    pickRound: null,
+    pickOriginalTeam: null,
+    cashAmount: null,
+  });
+  const outcomes: string[] = [];
+  // This stand-in "solves" the sentence by ignoring the word it couldn't place.
+  const dropper: Extractor = async () => ({
+    transfers: [move('MIA', 'BKN', 'andrew-wiggins'), move('BKN', 'MIA', 'michael-porter')],
+    clarification: null,
+    consents: null,
+    waivedTradeBonuses: null,
+  });
+  const turn = await handleTurn({ text: garbled, date: '2026-11-29' }, currentLeague, rules, {
+    extract: dropper,
+    onResult: (outcome) => void outcomes.push(outcome),
+  });
+  // The trade is no bigger than the sentence without "lego", so the question about him stands.
+  assert.equal(turn.status, 'clarify');
+  assert.match(turn.reply, /couldn't find a player called "lego"/);
+  assert.deepEqual(outcomes, ['no better']);
 });
