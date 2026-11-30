@@ -17,12 +17,15 @@ export interface DayTally {
   /** Fix the trade: trades fixed, and given up on. */
   fixed: number;
   gaveUp: number;
+  /** Higher or lower: right and wrong calls. */
+  higherRight: number;
+  higherWrong: number;
 }
 
 export type Tallied = keyof DayTally;
 
 const STORAGE_KEY = 'trademic.days.v1';
-export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0 };
+export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0 };
 
 let days: Record<string, DayTally> = {};
 const listeners = new Set<() => void>();
@@ -39,7 +42,7 @@ void AsyncStorage.getItem(STORAGE_KEY)
     const saved = JSON.parse(stored) as Record<string, Partial<DayTally>>;
     const next: Record<string, DayTally> = {};
     for (const date of new Set([...Object.keys(saved), ...Object.keys(days)])) {
-      const early = days[date] ?? NO_GAMES;
+      const early = { ...NO_GAMES, ...days[date] };
       const kept = { ...NO_GAMES, ...saved[date] };
       next[date] = Object.fromEntries(
         (Object.keys(NO_GAMES) as Tallied[]).map((key) => [key, kept[key] + early[key]]),
@@ -52,7 +55,7 @@ void AsyncStorage.getItem(STORAGE_KEY)
 /** Adds one to today's count of something. */
 export function tally(what: Tallied): void {
   const date = today();
-  const day = days[date] ?? NO_GAMES;
+  const day = { ...NO_GAMES, ...days[date] };
   changed({ ...days, [date]: { ...day, [what]: day[what] + 1 } });
 }
 

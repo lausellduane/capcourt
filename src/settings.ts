@@ -18,7 +18,7 @@ export interface Settings {
   /** How hard the guessing game is. */
   level: LevelId;
   /** Which game the Play tab opens on. */
-  game: 'guess' | 'fix';
+  game: 'guess' | 'fix' | 'higher';
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';

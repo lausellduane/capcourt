@@ -9,6 +9,7 @@ import { resetDaily, useDaily } from '../daily';
 import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, useTheme } from '../favorite';
 import { resetFix, useFixScore } from '../fix';
+import { resetHigher, useHigherScore } from '../higher';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
@@ -58,6 +59,7 @@ export default function SettingsScreen() {
   // The guessing game keeps a score for each level.
   const quizScores = useQuizScores();
   const fix = useFixScore();
+  const higher = useHigherScore();
   const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -268,6 +270,28 @@ export default function SettingsScreen() {
                 accessibilityLabel="Reset the fixing game score"
               >
                 <Text style={[styles.resetText, fix.fixed + fix.gaveUp === 0 && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Higher or lower: best run {higher.best}</Text>
+                <Text style={styles.hint}>
+                  {higher.right + higher.wrong === 0
+                    ? 'Not played yet.'
+                    : `${higher.right} right, ${higher.wrong} wrong · ${higher.runs} ${higher.runs === 1 ? 'run' : 'runs'} finished · on ${higher.streak} now`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetHigher}
+                disabled={higher.right + higher.wrong === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the higher or lower score"
+              >
+                <Text style={[styles.resetText, higher.right + higher.wrong === 0 && { opacity: 0.4 }]}>Reset</Text>
               </TouchableOpacity>
             </View>
           </View>

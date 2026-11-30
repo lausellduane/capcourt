@@ -1,8 +1,9 @@
 import { Platform } from 'react-native';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
+import type { HigherPlayer } from '../server/src/higher';
 import type { TeamId, TradeProposal, ValidationResult } from '../server/src/types';
 
-export type { TradeProposal, ValidationResult };
+export type { HigherPlayer, TradeProposal, ValidationResult };
 
 // Where the TradeMic server runs. On a physical phone, set EXPO_PUBLIC_API_URL
 // to your computer's address on the local network, e.g. http://192.168.1.20:8787.
@@ -93,3 +94,6 @@ export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`
 /** A trade that isn't legal, for the fixing game, with what a fix has to keep. */
 export type FixQuestion = Evaluation & { puzzle: FixPuzzle };
 export const fixPuzzle = () => post<FixQuestion>('/api/fix');
+
+/** A run of players for the higher-or-lower game. */
+export const higherDeck = async () => (await post<{ players: HigherPlayer[] }>('/api/higher')).players;

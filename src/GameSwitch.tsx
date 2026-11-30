@@ -1,23 +1,25 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Gavel, Wrench } from 'lucide-react-native';
+import { ArrowUpDown, Gavel, Wrench } from 'lucide-react-native';
 import { useTheme } from './favorite';
 import { setSetting, useSettings } from './settings';
 import type { Settings } from './settings';
 import { COLORS } from './theme';
 
-const GAMES: { id: Settings['game']; name: string; Icon: typeof Gavel }[] = [
-  { id: 'guess', name: 'Guess the verdict', Icon: Gavel },
-  { id: 'fix', name: 'Fix the trade', Icon: Wrench },
+// The short name fits three across on a phone; the title above the tabs gives the full one.
+const GAMES: { id: Settings['game']; name: string; short: string; Icon: typeof Gavel }[] = [
+  { id: 'guess', name: 'Guess the verdict', short: 'Verdict', Icon: Gavel },
+  { id: 'fix', name: 'Fix the trade', short: 'Fix', Icon: Wrench },
+  { id: 'higher', name: 'Higher or lower', short: 'Higher/lower', Icon: ArrowUpDown },
 ];
 
-/** The two games on the Play tab, side by side; the one chosen is remembered. */
+/** The games on the Play tab, side by side; the one chosen is remembered. */
 export function GameSwitch() {
   const theme = useTheme();
   const { game } = useSettings();
   return (
     <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Game">
-      {GAMES.map(({ id, name, Icon }) => {
+      {GAMES.map(({ id, name, short, Icon }) => {
         const chosen = id === game;
         return (
           <TouchableOpacity
@@ -30,7 +32,7 @@ export function GameSwitch() {
           >
             <Icon size={15} color={chosen ? theme.accent : COLORS.textMuted} />
             <Text style={[styles.name, chosen && { color: COLORS.text }]} numberOfLines={1}>
-              {name}
+              {short}
             </Text>
           </TouchableOpacity>
         );

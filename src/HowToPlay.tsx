@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Users, Wrench } from 'lucide-react-native';
+import { ArrowUpDown, CircleDollarSign, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Users, Wrench } from 'lucide-react-native';
 import { useTheme } from './favorite';
 import { PressScale } from './flair';
 import type { Settings } from './settings';
@@ -29,6 +29,16 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: Lightbulb, title: 'Hints', text: 'A hint points at what decides the trade without giving the answer. Hints used are counted.' },
       { Icon: Star, title: 'Levels', text: 'Each level has harder trades, fewer hints and its own score. Rookie is never close; All Star comes down to a few million.' },
       { Icon: Skull, title: 'Hall of Famer', text: 'A boss fight with no hints. Five right calls beat the boss; three wrong ones and you are out.' },
+    ],
+  },
+  higher: {
+    title: 'Higher or lower',
+    goal: "You are shown what one player is paid this season. Say whether the next player earns more or less.",
+    rules: [
+      { Icon: ArrowUpDown, title: 'Make the call', text: 'Tap Higher if the second player earns more, Lower if he earns less. His salary is then shown.' },
+      { Icon: Flame, title: 'The run', text: 'Get it right and he becomes the one to beat. One wrong call ends the run.' },
+      { Icon: CircleDollarSign, title: 'What counts', text: "This season's salary only. No two players in a row are paid nearly the same." },
+      { Icon: Star, title: 'Your best', text: 'Your longest run is kept. Beat it.' },
     ],
   },
   fix: {

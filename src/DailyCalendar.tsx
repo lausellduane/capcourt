@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ChevronLeft, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X } from 'lucide-react-native';
+import { ArrowUpDown, ChevronLeft, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X } from 'lucide-react-native';
 import { starsFor, today, useDaily } from './daily';
 import type { DayRecord } from './daily';
 import { playedAny, useDays } from './days';
@@ -86,6 +86,11 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
           Icon: Wrench,
           name: 'Fix the trade',
           text: `${count(games.fixed, 'fixed')}, ${count(games.gaveUp, 'given up')}`,
+        },
+        (games.higherRight ?? 0) + (games.higherWrong ?? 0) > 0 && {
+          Icon: ArrowUpDown,
+          name: 'Higher or lower',
+          text: `${count(games.higherRight ?? 0, 'right')}, ${count(games.higherWrong ?? 0, 'wrong')}`,
         },
       ].filter((line) => line !== false);
   const status = statusOf(record);

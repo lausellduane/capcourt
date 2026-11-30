@@ -17,6 +17,7 @@ import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { FixGame } from '../FixGame';
 import { GameSwitch } from '../GameSwitch';
+import { HigherGame } from '../HigherGame';
 import { HowToPlay } from '../HowToPlay';
 import { mark } from '../feedback';
 import { Appear, Aurora, Confetti, Ember, Flash, Pop, PressScale, Reveal, SplitText } from '../flair';
@@ -81,9 +82,10 @@ function BossBar({ health, lives, bossHit, playerHit, wins, losses }: BossBarPro
   );
 }
 
-/** The Play tab: whichever of the two games was last chosen. */
+/** The Play tab: whichever game was last chosen. */
 export default function PlayScreen() {
-  return useSettings().game === 'fix' ? <FixGame /> : <GuessGame />;
+  const { game } = useSettings();
+  return game === 'fix' ? <FixGame /> : game === 'higher' ? <HigherGame /> : <GuessGame />;
 }
 
 function GuessGame() {

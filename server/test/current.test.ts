@@ -7,6 +7,7 @@ import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
 import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
 import { changesBetween, fixTrade, keeps } from '../src/fix.ts';
+import { higherDeck } from '../src/higher.ts';
 import { quizHints, quizTrade } from '../src/quiz.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
@@ -653,4 +654,14 @@ test('a swap counts as one change', () => {
   assert.equal(changesBetween(before, { transfers: [player('a'), player('c')] }), 1);
   assert.equal(changesBetween(before, { transfers: [player('a')] }), 1);
   assert.equal(changesBetween(before, { transfers: [player('a'), player('b'), player('c'), player('d')] }), 2);
+});
+
+test('a higher-or-lower deck never puts two players on nearly the same pay side by side', () => {
+  const deck = higherDeck(currentLeague, 40);
+  assert.equal(deck.length, 40);
+  assert.equal(new Set(deck.map((p) => p.id)).size, 40);
+  for (let i = 1; i < deck.length; i++) {
+    const [a, b] = [deck[i - 1].salary, deck[i].salary];
+    assert.ok(Math.abs(a - b) >= Math.min(a, b) * 0.04, `${deck[i - 1].name} and ${deck[i].name}`);
+  }
 });

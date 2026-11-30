@@ -5,6 +5,7 @@ import { useTheme } from './favorite';
 import { Pop } from './flair';
 import type { LevelId } from '../server/src/levels';
 import { useFixScore } from './fix';
+import { useHigherScore } from './higher';
 import { useQuizScore } from './quiz';
 import { useStats } from './stats';
 import { COLORS } from './theme';
@@ -114,6 +115,21 @@ export function FixScoreboard() {
       goodWord="fixed"
       hints={score.peeks}
       spoken={`Streak ${score.streak} fixed in a row. Best ${score.best}. ${score.fixed} fixed and ${score.gaveUp} given up so far. Rosters shown ${score.peeks} times.`}
+    />
+  );
+}
+
+/** The score in the higher-or-lower game: the run going on, the best one, and the totals. */
+export function HigherScoreboard() {
+  const score = useHigherScore();
+  return (
+    <ScoreStrip
+      streak={score.streak}
+      best={score.best}
+      good={score.right}
+      bad={score.wrong}
+      goodWord="right"
+      spoken={`Run of ${score.streak} right. Best ${score.best}. ${score.right} right and ${score.wrong} wrong so far.`}
     />
   );
 }

@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { dailyChallenge } from './daily.ts';
 import { currentLeague } from './data/current-2026-27.ts';
 import { fixTrade } from './fix.ts';
+import { higherDeck } from './higher.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
@@ -175,6 +176,11 @@ const server = createServer(async (req, res) => {
     } catch (e) {
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
     }
+  }
+
+  // A run of players for the higher-or-lower game, each to be compared with the one before.
+  if (req.method === 'GET' && req.url === '/api/higher') {
+    return send(res, 200, { players: higherDeck(currentLeague) });
   }
 
   // A made-up trade that isn't legal, for the fixing game, with what a fix has to keep.
