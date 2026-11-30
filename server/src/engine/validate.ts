@@ -108,7 +108,7 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
         violation({
           code: 'NO_TRADE_CLAUSE',
           teamId: t.from,
-          message: `${player.name} has a no-trade clause and must consent to the deal.`,
+          message: `${player.name} has the right to veto a trade (a no-trade clause, or a one-year deal with his own team) and must consent to the deal.`,
         });
       }
       if (player.tradableOn && player.tradableOn > date) {

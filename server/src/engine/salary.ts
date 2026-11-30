@@ -131,7 +131,7 @@ export function checkSalary(input: SalaryCheckInput): { summary: TeamSummary; is
   const feasible = (t?: HardCapLevel) => !t || postApron <= capLevel(t);
 
   // Try every split of incoming players between trade exceptions and matching.
-  const exceptions = team.tradeExceptions ?? [];
+  const exceptions = (team.tradeExceptions ?? []).filter((e) => !e.expires || e.expires >= date);
   let best: (Plan & { exceptionsUsed: number }) | undefined;
   const assignment: number[] = new Array(toMatch.length).fill(-1);
   const tryAssignments = (i: number) => {

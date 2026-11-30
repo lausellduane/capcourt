@@ -70,7 +70,9 @@ function describeTrade(proposal: TradeProposal, league: League): TradeLeg[] {
     if (a.kind === 'player') {
       const player = from.roster.find((p) => p.id === a.playerId);
       leg.assets.push(
-        player ? { label: player.name, detail: money(player.salary) } : { label: a.playerId },
+        player
+          ? { label: player.name, detail: player.twoWay ? 'two-way' : money(player.salary) }
+          : { label: a.playerId },
       );
     } else if (a.kind === 'pick') {
       leg.assets.push({
@@ -109,6 +111,14 @@ export async function handleTurn(
   const attempt = async (text: string): Promise<TurnResult> => {
     const spoken = await extract(text, input.currentProposal, league);
     const { proposal, questions, unknownPlayer } = interpretTrade(spoken, league, input.date);
+    // A consent or waived bonus from an earlier turn holds for as long as that player stays in the trade.
+    const inTrade = new Set(proposal.transfers.map((t) => (t.asset.kind === 'player' ? t.asset.playerId : '')));
+    const keep = (now: string[] | undefined, before: string[] | undefined) => {
+      const ids = [...new Set([...(before ?? []).filter((id) => inTrade.has(id)), ...(now ?? [])])];
+      return ids.length ? ids : undefined;
+    };
+    proposal.consents = keep(proposal.consents, input.currentProposal?.consents);
+    proposal.waivedTradeBonuses = keep(proposal.waivedTradeBonuses, input.currentProposal?.waivedTradeBonuses);
     if (questions.length === 0) return evaluate(proposal, league);
     return {
       status: 'clarify',

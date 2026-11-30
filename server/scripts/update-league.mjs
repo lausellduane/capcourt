@@ -1,29 +1,34 @@
-// Rebuilds src/data/current-2026-27.ts from Basketball-Reference's team payroll pages.
+// Rebuilds src/data/current-2026-27.ts from Basketball-Reference's team payroll
+// pages (salaries, rosters) and Hoops Rumors' season lists (trade kickers,
+// vetoes, trade dates, two-way players, trade exceptions, cash).
 //
-//   npm run update-league            download all 30 pages (about two minutes), then rebuild
-//   npm run update-league -- <dir>   rebuild from pages already saved in <dir> as ATL.html, BOS.html...
+//   npm run update-league            download every page (about two minutes), then rebuild
+//   npm run update-league -- <dir>   rebuild from pages already saved in <dir> as ATL.html,
+//                                    BOS.html... and hr-kickers.html, hr-veto.html...
 //
-// Salaries on those pages are updated monthly.
+// Salaries on the payroll pages are updated monthly.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EXTRA_PAGES, ascii, readExtras, slug } from './league-extras.mjs';
 
 const SEASON = '2026-27';
-const SEASON_START = '2026-07-01';
+const TODAY = new Date().toISOString().slice(0, 10);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'current-2026-27.ts');
+
+// Most cash a team may send or receive in trades this season (see src/seasons.ts).
+const MAX_CASH = 8_495_000;
+// The free-agent lists were last complete on this date; later signings get
+// their trade date worked out from the signing date.
+const LISTS_COMPLETE_THROUGH = '2026-11-11';
+// Regular season, for the part of this season's salary a trade bonus applies to.
+const SEASON_OPENS = '2026-10-20';
+const SEASON_CLOSES = '2027-04-11';
 
 // Basketball-Reference's team codes, and ours where they differ.
 const PAGES = 'ATL BOS BRK CHI CHO CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHO POR SAC SAS TOR UTA WAS'.split(' ');
 const TEAM_ID = { BRK: 'BKN', CHO: 'CHA', PHO: 'PHX' };
-
-// Facts the payroll pages don't carry. Keyed by player id / team id.
-const TRADABLE_ON = {
-  // Re-signed with a raise over 20% by a team over the cap: January 15.
-  'austin-reaves': '2027-01-15',
-  // Extension larger than an extend-and-trade allows: six months from signing.
-  'naji-marshall': '2027-02-02',
-};
 // Hard caps and apron salaries are not on the payroll pages. These are read by hand from
 // Spotrac's 2026-27 apron tracker (2026-11-29) and need re-reading after trades and signings.
 // Teams not listed (Brooklyn, Denver, New York, Oklahoma City, Orlando) aren't hard-capped.
@@ -113,16 +118,24 @@ const decode = (s) =>
     .replace(/&nbsp;/g, ' ')
     .trim();
 
-const ascii = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-
 const SUFFIX = /,?\s+(?:Jr\.?|Sr\.?|II|III|IV)$/;
-const slug = (name) =>
-  ascii(name)
-    .replace(SUFFIX, '')
-    .toLowerCase()
-    .replace(/['.]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+
+/**
+ * This season's cap charge for a trade bonus of `rate`. The bonus is a share
+ * of what the player is still owed, option years excluded, and is spread
+ * evenly over those seasons. Approximate: the league's exact day count and
+ * the maximum-salary ceiling aren't applied.
+ */
+function tradeBonus(row, rate) {
+  const years = [...row.matchAll(/<td class="([^"]*)" data-stat="y(\d)"(?: csk="(\d+)")?/g)]
+    .map((m) => ({ option: /salary-(pl|tm|et)/.test(m[1]), salary: Number(m[3] ?? 0) }))
+    .filter((y) => y.salary > 0);
+  const firm = years.filter((y, i) => i === 0 || !y.option);
+  const day = (iso) => Date.parse(`${iso}T00:00:00Z`);
+  const left = Math.min(1, Math.max(0, (day(SEASON_CLOSES) - day(TODAY)) / (day(SEASON_CLOSES) - day(SEASON_OPENS))));
+  const owed = firm.reduce((sum, y, i) => sum + (i === 0 ? y.salary * left : y.salary), 0);
+  return Math.round((owed * rate) / firm.length);
+}
 
 /** "July 12, 2026" anywhere in the text -> "2026-07-12". */
 function dateIn(text) {
@@ -138,7 +151,7 @@ function addMonths(iso, months) {
   return d.toISOString().slice(0, 10);
 }
 
-function parsePage(html, code) {
+function parsePage(html, code, extras) {
   const name = decode(html.match(/<h1>([\s\S]*?)<\/h1>/)?.[1] ?? '').replace(/\s+Team Payroll$/, '');
   const table = html.match(/<table[^>]*id="contracts"[\s\S]*?<\/table>/)?.[0];
   const notesTable = html.match(/<caption>Payroll Notes Table<\/caption>[\s\S]*?<\/table>/)?.[0];
@@ -187,37 +200,52 @@ function parsePage(html, code) {
     if (aliases.length) player.aliases = aliases;
     if (/minimum/i.test(signed)) player.minimumContract = true;
 
-    // A free agent signed this offseason can't be traded until the later of
-    // December 15 and three months after signing. First-round picks (four
-    // years, team options on the last two) are free to move after 30 days.
+    // Trade dates come from the published lists. A free agent signed since
+    // those lists were last complete is held for three months.
     const signedOn = dateIn(signed);
     const rookieScale =
       /rookie scale/i.test(signed) ||
       (/^Signed 4-yr/.test(signed) && own.some((n) => /^\d{4}-\d\d and \d{4}-\d\d are team options/.test(n)));
-    if (TRADABLE_ON[player.id]) {
-      player.tradableOn = TRADABLE_ON[player.id];
-    } else if (signedOn && signedOn >= SEASON_START && !rookieScale) {
-      const threeMonths = addMonths(signedOn, 3);
-      player.tradableOn = threeMonths > '2026-12-15' ? threeMonths : '2026-12-15';
+    const key = player.id;
+    used.add(key);
+    if (extras.tradableOn[key]) {
+      player.tradableOn = extras.tradableOn[key];
+    } else if (signedOn && signedOn > LISTS_COMPLETE_THROUGH && !rookieScale) {
+      player.tradableOn = addMonths(signedOn, 3);
     }
+    if (extras.aggregatableOn[key] > TODAY) player.aggregatableOn = extras.aggregatableOn[key];
+    if (extras.vetoes.has(key)) player.noTradeClause = true;
+    if (extras.kickers[key]) player.tradeBonus = tradeBonus(row, extras.kickers[key]);
     roster.push(player);
+  }
+
+  // Two-way players. Their pay doesn't count toward team salary, so they
+  // carry no salary in a trade and don't count toward the roster of 15.
+  const id = TEAM_ID[code] ?? code;
+  for (const fullName of extras.twoWays[id] ?? []) {
+    const twoWay = { id: slug(fullName), name: ascii(fullName), salary: 0, twoWay: true };
+    if (roster.some((p) => p.id === twoWay.id)) continue;
+    if (SUFFIX.test(twoWay.name)) twoWay.aliases = [twoWay.name.replace(SUFFIX, '')];
+    roster.push(twoWay);
   }
 
   // The source sometimes shows a 16th contract (a two-way listed without a salary, or a
   // departure it hasn't recorded yet). No team can carry more than 15 in season.
-  return { id: TEAM_ID[code] ?? code, name, teamSalary: total, rosterCount: Math.min(standard, 15), listedContracts: standard, roster, unlisted };
+  return { id, name, teamSalary: total, rosterCount: Math.min(standard, 15), listedContracts: standard, roster, unlisted };
 }
 
 async function download() {
   const dir = mkdtempSync(join(tmpdir(), 'trademic-payroll-'));
-  for (const code of PAGES) {
-    const res = await fetch(`https://www.basketball-reference.com/contracts/${code}.html`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; payroll-reader)' },
-    });
-    if (!res.ok) throw new Error(`${code}: HTTP ${res.status}`);
-    writeFileSync(join(dir, `${code}.html`), await res.text());
-    console.log(`downloaded ${code}`);
-    // The site allows about 20 requests a minute.
+  const pages = [
+    ...PAGES.map((code) => [code, `https://www.basketball-reference.com/contracts/${code}.html`]),
+    ...Object.entries(EXTRA_PAGES),
+  ];
+  for (const [name, url] of pages) {
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; payroll-reader)' } });
+    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+    writeFileSync(join(dir, `${name}.html`), await res.text());
+    console.log(`downloaded ${name}`);
+    // Basketball-Reference allows about 20 requests a minute.
     await new Promise((r) => setTimeout(r, 4000));
   }
   return dir;
@@ -248,7 +276,10 @@ function readPicks() {
 
 const picksByTeam = readPicks();
 const dir = process.argv[2] ?? (await download());
-const teams = PAGES.map((code) => parsePage(readFileSync(join(dir, `${code}.html`), 'utf8'), code));
+const extras = readExtras(dir, { today: TODAY, maxCash: MAX_CASH });
+// Names from the lists that were matched to a rostered player.
+const used = new Set();
+const teams = PAGES.map((code) => parsePage(readFileSync(join(dir, `${code}.html`), 'utf8'), code, extras));
 
 // Ids must be unique across the league.
 const seen = new Map();
@@ -272,11 +303,13 @@ lines.push(
   `// All 30 teams. Salaries, team totals (which include waived players' money)`,
   `// and signing dates come from Basketball-Reference's team payroll pages.`,
   `//`,
-  `// Inferred, not sourced:`,
-  `// - tradableOn: anyone signed as a free agent since July 1 is held until`,
-  `//   December 15 or three months after signing, whichever is later. A few who`,
-  `//   re-signed with big raises are really held until January 15; only the ones`,
-  `//   listed in the script are marked that way.`,
+  `// From Hoops Rumors' season lists: the dates players become tradable or can`,
+  `// be aggregated, who can veto a trade (noTradeClause), two-way players,`,
+  `// traded player exceptions, and cash already sent and received in trades.`,
+  `//`,
+  `// tradeBonus is worked out here from the kicker percentage on Hoops Rumors`,
+  `// and the contract on the payroll page; it is an estimate of this season's`,
+  `// cap charge, not a published figure.`,
   `//`,
   `// Hard caps and apron salaries are hand-kept in the script, from Spotrac's apron tracker.`,
   `//`,
@@ -284,8 +317,8 @@ lines.push(
   `// RealGM. Picks tied up in protections or swaps are marked conditional: the`,
   `// engine lets them be traded but says it didn't check the conditions.`,
   `//`,
-  `// Left out: two-way players, trade bonuses, no-trade clauses, and players whose salary the`,
-  `// source doesn't list. Those players count toward rosterCount (capped at 15):`,
+  `// Left out: players whose salary the payroll pages don't list. They count`,
+  `// toward rosterCount (capped at 15):`,
   `// ${unlisted.join(', ') || 'none'}.`,
   `export const currentLeague: League = {`,
   `  season: '${SEASON}',`,
@@ -307,10 +340,26 @@ for (const t of teams) {
     if (p.aliases) parts.push(`aliases: [${p.aliases.map(str).join(', ')}]`);
     parts.push(`salary: ${num(p.salary)}`);
     if (p.minimumContract) parts.push(`minimumContract: true`);
+    if (p.twoWay) parts.push(`twoWay: true`);
+    if (p.tradeBonus) parts.push(`tradeBonus: ${num(p.tradeBonus)}`);
+    if (p.noTradeClause) parts.push(`noTradeClause: true`);
     if (p.tradableOn) parts.push(`tradableOn: '${p.tradableOn}'`);
+    if (p.aggregatableOn) parts.push(`aggregatableOn: '${p.aggregatableOn}'`);
     lines.push(`        { ${parts.join(', ')} },`);
   }
   lines.push(`      ],`);
+  const exceptions = extras.exceptions[t.id] ?? [];
+  if (exceptions.length) {
+    lines.push(`      tradeExceptions: [`);
+    for (const e of exceptions) {
+      const cap = e.hardCap ? `, hardCap: '${e.hardCap}'` : '';
+      lines.push(`        { label: ${str(e.label)}, amount: ${num(e.amount)}, expires: '${e.expires}'${cap} },`);
+    }
+    lines.push(`      ],`);
+  }
+  const cash = extras.cash[t.id];
+  if (cash?.sent) lines.push(`      cashSentThisSeason: ${num(cash.sent)},`);
+  if (cash?.received) lines.push(`      cashReceivedThisSeason: ${num(cash.received)},`);
   const picks = picksByTeam[t.id];
   if (!picks) throw new Error(`No picks listed for ${t.id}`);
   lines.push(`      picks: [`);
@@ -325,6 +374,20 @@ writeFileSync(OUT, lines.join('\n'));
 
 const players = teams.reduce((n, t) => n + t.roster.length, 0);
 console.log(`Wrote ${teams.length} teams, ${players} players to ${OUT}`);
+const count = (field) => teams.reduce((n, t) => n + t.roster.filter((p) => p[field]).length, 0);
+console.log(
+  `  ${count('tradeBonus')} trade bonuses, ${count('noTradeClause')} vetoes, ${count('tradableOn')} trade dates, ` +
+    `${count('twoWay')} two-way players, ${Object.values(extras.exceptions).flat().length} trade exceptions`,
+);
+// Names on the lists that matched nobody: usually a player who has since been waived or traded.
+const listed = [
+  ...Object.keys(extras.kickers),
+  ...extras.vetoes,
+  ...Object.keys(extras.tradableOn),
+  ...Object.keys(extras.aggregatableOn),
+];
+const unmatched = [...new Set(listed)].filter((key) => !used.has(key));
+if (unmatched.length) console.log(`  on a list but not on a roster: ${unmatched.join(', ')}`);
 for (const t of teams) {
   const listed = t.roster.reduce((s, p) => s + p.salary, 0);
   const flags = [];

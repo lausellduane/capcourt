@@ -42,6 +42,8 @@ export interface TradeException {
   amount: number;
   /** Hard cap imposed on the team if this exception is used. */
   hardCap?: HardCapLevel;
+  /** Last day the exception can be used (ISO date). */
+  expires?: string;
 }
 
 export interface TeamState {

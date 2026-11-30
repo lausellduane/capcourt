@@ -24,6 +24,8 @@ Fans describe trades loosely. "Markkanen to the Lakers for Vanderbilt" means Uta
 
 If the message includes a current trade, the fan is editing it ("swap Christie for Reaves", "add a second", "make it a three-teamer with Utah"). Return the complete updated list of transfers, not just the change. If the fan clearly starts over, return only the new trade.
 
+Some players can veto a trade, and some are owed a bonus when traded. If the fan says a player agrees to the deal ("Lillard consents", "he waives his no-trade clause"), list that player in consents. If the fan says a player gives up his trade bonus ("White waives his kicker"), list him in waivedTradeBonuses. Only list players the fan said this about in this message; earlier ones are remembered for you.
+
 Don't judge whether the trade is legal or sensible; the rules engine does that. Ask a clarifying question only when you genuinely can't tell who sends what.`;
 
 function rosterText(league: League): string {

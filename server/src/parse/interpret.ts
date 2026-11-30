@@ -30,9 +30,25 @@ export const SpokenTradeSchema = z.object({
     .string()
     .nullable()
     .describe('A short question for the user, only if who sends what cannot be worked out.'),
+  consents: z
+    .array(z.string())
+    .nullable()
+    .describe('Players the user said agree to be traded (waiving a no-trade clause or veto): id or name.'),
+  waivedTradeBonuses: z
+    .array(z.string())
+    .nullable()
+    .describe('Players the user said give up their trade bonus (kicker): id or name.'),
 });
 
-export type SpokenTrade = z.infer<typeof SpokenTradeSchema>;
+type Extracted = z.infer<typeof SpokenTradeSchema>;
+
+/** `ALL_IN_TRADE` in either list means "he" or "they": everyone in the trade it applies to. */
+export const ALL_IN_TRADE = '*';
+
+export type SpokenTrade = Omit<Extracted, 'consents' | 'waivedTradeBonuses'> & {
+  consents?: string[] | null;
+  waivedTradeBonuses?: string[] | null;
+};
 
 export interface Interpretation {
   proposal: TradeProposal;
@@ -125,5 +141,44 @@ export function interpretTrade(
     ask("I didn't catch a trade there. Tell me who's sending what to whom.");
   }
 
-  return { proposal: { transfers, ...(date ? { date } : {}) }, questions, unknownPlayer };
+  // Players in the trade, to resolve "Lillard consents" and "he waives his bonus".
+  const traded = transfers.flatMap((t) => {
+    if (t.asset.kind !== 'player') return [];
+    const id = t.asset.playerId;
+    const player = league.teams[t.from].roster.find((p) => p.id === id);
+    return player ? [player] : [];
+  });
+  const tradeOnly: League = {
+    season: league.season,
+    teams: { trade: { id: 'trade', name: 'This trade', teamSalary: 0, roster: traded } },
+  };
+  const named = (names: string[] | null | undefined, applies: (p: (typeof traded)[number]) => boolean) => {
+    const ids = new Set<string>();
+    for (const name of names ?? []) {
+      if (name === ALL_IN_TRADE) {
+        for (const p of traded.filter(applies)) ids.add(p.id);
+        continue;
+      }
+      // Look among the players being traded first, so "White" is the one in this deal.
+      const here = resolvePlayer(name, tradeOnly);
+      const found = here.status === 'found' ? here : resolvePlayer(name, league);
+      if (here.status === 'found') ids.add(here.match.player.id);
+      else if (found.status === 'found') ask(`${found.match.player.name} isn't in the trade.`);
+      else ask(`I couldn't tell which player you meant by "${name}".`);
+    }
+    return [...ids];
+  };
+  const consents = named(spoken.consents, (p) => Boolean(p.noTradeClause));
+  const waivedTradeBonuses = named(spoken.waivedTradeBonuses, (p) => Boolean(p.tradeBonus));
+
+  return {
+    proposal: {
+      transfers,
+      ...(date ? { date } : {}),
+      ...(consents.length ? { consents } : {}),
+      ...(waivedTradeBonuses.length ? { waivedTradeBonuses } : {}),
+    },
+    questions,
+    unknownPlayer,
+  };
 }

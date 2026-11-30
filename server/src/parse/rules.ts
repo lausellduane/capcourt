@@ -1,5 +1,6 @@
 import type { League, TeamId, TradeProposal } from '../types.ts';
 import type { Extractor } from './claude.ts';
+import { ALL_IN_TRADE } from './interpret.ts';
 import type { SpokenTrade } from './interpret.ts';
 import { resolvePlayer } from './players.ts';
 import { resolveTeam } from './teams.ts';
@@ -125,10 +126,45 @@ const parseList = (list: string): Asset[] =>
     .filter(Boolean)
     .map(parseAsset);
 
+const CONSENT =
+  / (?:consents?|agrees?|approves?|oks|okays|is (?:ok|okay|fine|good|cool) with (?:it|that|the trade|the deal)|signs? off|waives? (?:his |her |their |the )?(?:no[- ]trade(?: clause)?|ntc|veto(?: right)?))(?: (?:to|on) (?:it|that|this|the trade|the deal|this trade|being traded|a trade))?(?= |$)/;
+const WAIVES_BONUS = / waives? (?:his |her |their |the )?(?:trade )?(?:bonus|kicker)(?= |$)/;
+const PRONOUN = /^(?:he|she|they|him|the player|everyone|everybody|both|all of them|each of them)?$/;
+
+/**
+ * Takes "Lillard consents" and "he waives his trade bonus" out of the text.
+ * Returns what is left and who each statement was about (`ALL_IN_TRADE` for "he" or "they").
+ */
+function pullStatements(text: string, verb: RegExp): { rest: string; who: string[] } {
+  const who: string[] = [];
+  let rest = ` ${text}`;
+  for (let m = verb.exec(rest); m; m = verb.exec(rest)) {
+    const before = rest.slice(0, m.index);
+    // The subject is whatever follows the last break before the verb.
+    const cut = Math.max(
+      ...[' , ', ' and ', ' but ', ' if ', ' with ', ' when ', ' assuming ', ' provided ', '. ', '; '].map((d) => {
+        const at = before.lastIndexOf(d);
+        return at < 0 ? 0 : at + d.length;
+      }),
+    );
+    const subject = before.slice(cut).replace(/^(?:and|also|then) /, '').trim();
+    who.push(PRONOUN.test(subject) ? ALL_IN_TRADE : subject);
+    rest = `${before.slice(0, cut)} ${rest.slice(m.index + m[0].length)}`;
+  }
+  return { rest: trimClause(rest.replace(/\s+/g, ' ').replace(/(?: and| but| if| with| ,)+ *$/, '')), who };
+}
+
 export function createRuleExtractor(): Extractor {
   return async (text, current, league) => {
     try {
-      return { transfers: extract(clean(text), current, league), clarification: null };
+      const bonus = pullStatements(clean(text), WAIVES_BONUS);
+      const consent = pullStatements(bonus.rest, CONSENT);
+      return {
+        transfers: extract(consent.rest, current, league),
+        clarification: null,
+        consents: consent.who,
+        waivedTradeBonuses: bonus.who,
+      };
     } catch (e) {
       if (e instanceof Unclear) {
         return { transfers: [], clarification: e.message, unknownPlayer: e.unknown };
@@ -247,6 +283,8 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     pickOriginalTeam: t.asset.kind === 'pick' ? t.asset.originalTeam : null,
     cashAmount: t.asset.kind === 'cash' ? t.asset.amount : null,
   }));
+  // Nothing but "he consents": the trade itself is unchanged.
+  if (!text && base.length > 0) return base;
   if (base.length === 0) return parseAll(text);
 
   // ---- Edits to the current trade ----

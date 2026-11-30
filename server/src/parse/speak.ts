@@ -23,7 +23,10 @@ export function speak(result: ValidationResult, suggestions: Suggestion[], leagu
     const violations = result.issues.filter((i) => i.severity === 'violation');
     parts.push("That trade doesn't work.");
     parts.push(...violations.slice(0, 3).map((i) => i.message));
-    if (violations.length > 3) parts.push(`There are ${violations.length - 3} more problems.`);
+    if (violations.length > 3) {
+      const more = violations.length - 3;
+      parts.push(more === 1 ? "There is one more problem." : `There are ${more} more problems.`);
+    }
 
     if (suggestions.length === 1) {
       parts.push(`One fix: ${suggestions[0].description}`);

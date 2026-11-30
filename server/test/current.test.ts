@@ -129,3 +129,88 @@ test('hard caps already in force block trades that would cross them', async () =
   // The same swap in salary going the other way is fine.
   assert.equal(validated(await say('Sam Merrill to the Bulls for Zach Collins')).result.valid, true);
 });
+
+const find = (id: string) => {
+  for (const team of Object.values(currentLeague.teams)) {
+    const player = team.roster.find((p) => p.id === id);
+    if (player) return player;
+  }
+  throw new Error(`no player ${id}`);
+};
+
+test('players who can veto a trade must consent', async () => {
+  // Lillard has the league's only no-trade clause; Horford re-signed for one year.
+  assert.ok(codes(await say('Damian Lillard to the Bulls for Zach Collins and Jalen Smith')).includes('NO_TRADE_CLAUSE'));
+  assert.equal(find('al-horford').noTradeClause, true);
+  assert.equal(find('draymond-green').noTradeClause, undefined);
+});
+
+test('trade bonuses count as salary for the team taking the player', async () => {
+  const white = find('derrick-white');
+  assert.ok(white.tradeBonus && white.tradeBonus > 1_000_000 && white.tradeBonus < 0.15 * white.salary);
+  const turn = validated(await say('Derrick White to the Bulls for Josh Giddey'));
+  const bulls = turn.result.teams.find((t) => t.teamId === 'CHI');
+  assert.equal(bulls?.incomingSalary, white.salary + white.tradeBonus);
+  // A player already at the maximum has a bonus that would be voided.
+  assert.equal(find('stephen-curry').tradeBonus, undefined);
+});
+
+test('trade dates come from the published lists', () => {
+  assert.equal(find('austin-reaves').tradableOn, '2027-01-15');
+  assert.equal(find('walker-kessler').tradableOn, '2026-12-15');
+  assert.equal(find('donovan-mitchell').tradableOn, '2027-01-08');
+  // His extension stayed inside the extend-and-trade limits.
+  assert.equal(find('naji-marshall').tradableOn, undefined);
+});
+
+test('two-way players can be traded and carry no salary', async () => {
+  const turn = validated(await say('Lakers send Chris Manon to the Bulls for a 2033 second'));
+  assert.equal(turn.result.valid, true);
+  assert.equal(turn.trade[0].assets[0].detail, 'two-way');
+  assert.equal(currentLeague.teams.LAL.roster.filter((p) => p.twoWay).length, 3);
+});
+
+test('trade exceptions absorb salary, and cash already sent counts toward the limit', async () => {
+  // Charlotte takes Williams into a trade exception; only its full roster is in the way.
+  assert.deepEqual(codes(await say('Bulls send Patrick Williams to the Hornets for a 2031 second')), ['ROSTER_UNDER', 'ROSTER_OVER']);
+  // Cleveland has sent $7.35M of the $8.495M allowed.
+  assert.ok(
+    codes(await say('Cavaliers send a 2030 second and 2 million cash to the Bulls for a 2033 second')).includes('CASH_LIMIT'),
+  );
+});
+
+test('saying a player consents lifts his veto, and it holds while he stays in the trade', async () => {
+  const blocked = validated(await say('Damian Lillard to the Bulls for Zach Collins and Jalen Smith'));
+  assert.equal(blocked.result.valid, false);
+
+  const agreed = validated(await say('he consents', blocked.proposal));
+  assert.deepEqual(agreed.proposal.consents, ['damian-lillard']);
+  assert.equal(agreed.result.valid, true);
+
+  const edited = validated(await say('swap Jalen Smith for Buddy Hield', agreed.proposal));
+  assert.deepEqual(edited.proposal.consents, ['damian-lillard']);
+
+  // In one breath, and by name.
+  const oneBreath = validated(
+    await say('Lillard to the Bulls for Zach Collins and Jalen Smith and Lillard waives his no-trade clause'),
+  );
+  assert.equal(oneBreath.result.valid, true);
+  assert.equal(oneBreath.proposal.transfers.length, 3);
+
+  // Consent from someone who isn't in the deal is a question, not a guess.
+  const stranger = await say('Luka consents', blocked.proposal);
+  assert.equal(stranger.status, 'clarify');
+  assert.match(stranger.reply, /Luka Doncic isn't in the trade/);
+});
+
+test('saying a player waives his trade bonus takes it out of the salary count', async () => {
+  const first = validated(await say('Derrick White to the Bulls for Josh Giddey'));
+  assert.ok(codes(first).includes('SALARY_MISMATCH'));
+
+  // "White" alone would be ambiguous league-wide; here it is the White in the trade.
+  const waived = validated(await say('White waives his trade kicker', first.proposal));
+  assert.deepEqual(waived.proposal.waivedTradeBonuses, ['derrick-white']);
+  const bulls = waived.result.teams.find((t) => t.teamId === 'CHI');
+  assert.equal(bulls?.incomingSalary, find('derrick-white').salary);
+  assert.ok(!codes(waived).includes('SALARY_MISMATCH'));
+});
