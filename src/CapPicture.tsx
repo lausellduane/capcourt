@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Lock } from 'lucide-react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import type { TradeLeg, ValidationResult } from './api';
 import { ZONE_NAME, capView, millions } from '../server/src/capView';
 import type { CapView, Zone } from '../server/src/capView';
@@ -53,8 +54,17 @@ function Bar({ view, low, high }: { view: CapView; low: number; high: number }) 
   );
 }
 
+interface Props {
+  /** The check's result, or the part of one kept with a saved trade. */
+  result: Pick<ValidationResult, 'teams' | 'lines'>;
+  trade: TradeLeg[];
+  title?: string;
+  /** Replaces the divider and spacing above, where the picture isn't a section of a longer card. */
+  style?: StyleProp<ViewStyle>;
+}
+
 /** Where each team's payroll ends up after the trade. */
-export function CapPicture({ result, trade }: { result: ValidationResult; trade: TradeLeg[] }) {
+export function CapPicture({ result, trade, title = 'CAP PICTURE AFTER THE TRADE', style }: Props) {
   // A server from before this feature sends no lines.
   if (!result.lines || result.teams.length === 0 || result.teams[0].postTradeTeamSalary === undefined) return null;
 
@@ -71,8 +81,8 @@ export function CapPicture({ result, trade }: { result: ValidationResult; trade:
   const high = Math.max(...points) + PAD;
 
   return (
-    <View style={styles.section}>
-      <Text style={styles.title}>CAP PICTURE AFTER THE TRADE</Text>
+    <View style={style ?? styles.section}>
+      <Text style={styles.title}>{title}</Text>
       <View style={styles.legend}>
         {MARKS.map((mark) => (
           <View key={mark.key} style={styles.legendItem}>

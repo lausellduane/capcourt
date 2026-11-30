@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, GalleryHorizontal, List, Share2, Trash2 } from 'lucide-react-native';
-import { openSaved, removeTrade, useSavedTrades } from '../saved';
+import { fillCapPictures, openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
+import { CapPicture } from '../CapPicture';
 import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { Appear, Aurora, PressScale, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
+import { useSettings } from '../settings';
 import { ShareSheet } from '../ShareSheet';
 import { TradeCarousel } from '../TradeCards';
 
@@ -24,6 +26,13 @@ export default function SavedTradesScreen() {
   const [view, setView] = useState<'cards' | 'list'>('cards');
   const [sharing, setSharing] = useState<SavedTrade | null>(null);
   const dockRoom = DOCK_SPACE + Math.max(insets.bottom, 10);
+  const { capOnSaved } = useSettings();
+
+  // Trades saved before the cap picture existed get theirs the first time it is wanted.
+  const missingCap = trades.some((t) => !t.cap);
+  useEffect(() => {
+    if (capOnSaved && missingCap) void fillCapPictures();
+  }, [capOnSaved, missingCap]);
 
   const open = (trade: SavedTrade) => {
     openSaved(trade);
@@ -57,7 +66,7 @@ export default function SavedTradesScreen() {
 
         {view === 'cards' && trades.length > 0 ? (
           <View style={{ flex: 1, paddingBottom: dockRoom }}>
-            <TradeCarousel trades={trades} theme={theme} onOpen={open} onRemove={(t) => removeTrade(t.id)} onShare={setSharing} />
+            <TradeCarousel trades={trades} theme={theme} showCap={capOnSaved} onOpen={open} onRemove={(t) => removeTrade(t.id)} onShare={setSharing} />
           </View>
         ) : (
 
@@ -90,6 +99,10 @@ export default function SavedTradesScreen() {
                   ))}
                 </View>
               ))}
+
+              {capOnSaved && saved.cap && (
+                <CapPicture result={saved.cap} trade={saved.trade} title="CAP PICTURE WHEN SAVED" style={styles.cap} />
+              )}
 
               <View style={styles.actions}>
                 <PressScale
@@ -173,6 +186,8 @@ const styles = StyleSheet.create({
   assetRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 },
   assetName: { fontSize: 15, fontWeight: '600', color: COLORS.text },
   assetDetail: { fontSize: 13, color: COLORS.textMuted, fontVariant: ['tabular-nums'] },
+
+  cap: { paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: COLORS.cardBorder },
 
   actions: {
     flexDirection: 'row',

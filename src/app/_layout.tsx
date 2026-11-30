@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
-import { Bookmark, Mic } from 'lucide-react-native';
+import { Bookmark, Mic, Settings } from 'lucide-react-native';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Dock } from '../Dock';
@@ -40,6 +40,10 @@ export default function RootLayout() {
         <Tabs.Screen
           name="saved"
           options={{ title: 'Saved', tabBarIcon: ({ color, size }) => <Bookmark color={color} size={size} /> }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Settings color={color} size={size} /> }}
         />
       </Tabs>
       {/* Drawn over the tabs, so a conversation survives a change of team. Blank until the saved choice is read. */}

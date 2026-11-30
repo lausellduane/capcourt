@@ -18,6 +18,7 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated';
 import Svg, { Polygon } from 'react-native-svg';
 import { CheckCircle2, ChevronLeft, ChevronRight, Share2, Trash2, XCircle } from 'lucide-react-native';
+import { CapPicture } from './CapPicture';
 import type { Theme } from './favorite';
 import { PressScale } from './flair';
 import type { SavedTrade } from './saved';
@@ -167,6 +168,8 @@ interface CardProps {
   pageHeight: number;
   scrollX: SharedValue<number>;
   theme: Theme;
+  /** Show each team's cap picture under the trade. */
+  showCap: boolean;
   onOpen: () => void;
   onRemove: () => void;
   onShare: () => void;
@@ -174,7 +177,7 @@ interface CardProps {
 
 const FOOTER_HEIGHT = 62;
 
-function TradeCard({ trade, index, width, page, pageHeight, scrollX, theme, onOpen, onRemove, onShare }: CardProps) {
+function TradeCard({ trade, index, width, page, pageHeight, scrollX, theme, showCap, onOpen, onRemove, onShare }: CardProps) {
   // Cards beside the current one sit back a little.
   const carousel = useAnimatedStyle(() => {
     const at = [(index - 1) * page, index * page, (index + 1) * page];
@@ -188,8 +191,11 @@ function TradeCard({ trade, index, width, page, pageHeight, scrollX, theme, onOp
     <View style={{ width: page, height: pageHeight, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[styles.card, { width }, carousel]}>
         {/* A very large trade scrolls inside the card instead of running off the screen. */}
-        <ScrollView style={{ flexGrow: 0, maxHeight: Math.max(pageHeight - FOOTER_HEIGHT - 8, 120) }} nestedScrollEnabled>
+        <ScrollView style={{ flexGrow: 0, maxHeight: Math.max(pageHeight - FOOTER_HEIGHT - 8, 120) }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
           <TradeArt trade={trade} width={width - 2} />
+          {showCap && trade.cap && (
+            <CapPicture result={trade.cap} trade={trade.trade} title="CAP PICTURE WHEN SAVED" style={styles.cap} />
+          )}
         </ScrollView>
         <View style={styles.footer}>
           <View style={styles.footnote}>
@@ -270,12 +276,13 @@ function Dot({ index, page, scrollX, color }: { index: number; page: number; scr
 interface CarouselProps {
   trades: SavedTrade[];
   theme: Theme;
+  showCap: boolean;
   onOpen: (trade: SavedTrade) => void;
   onRemove: (trade: SavedTrade) => void;
   onShare: (trade: SavedTrade) => void;
 }
 
-export function TradeCarousel({ trades, theme, onOpen, onRemove, onShare }: CarouselProps) {
+export function TradeCarousel({ trades, theme, showCap, onOpen, onRemove, onShare }: CarouselProps) {
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   // The list appears only after its space is measured, so its position is
   // followed with a scroll handler, which doesn't depend on when it mounts.
@@ -326,6 +333,7 @@ export function TradeCarousel({ trades, theme, onOpen, onRemove, onShare }: Caro
                 pageHeight={room}
                 scrollX={scrollX}
                 theme={theme}
+                showCap={showCap}
                 onOpen={() => onOpen(trade)}
                 onRemove={() => onRemove(trade)}
                 onShare={() => onShare(trade)}
@@ -399,6 +407,8 @@ const styles = StyleSheet.create({
   assetName: { color: '#fff', fontSize: 15, fontWeight: '700', lineHeight: 19 },
   assetDetail: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontVariant: ['tabular-nums'], marginTop: 1 },
   textRight: { textAlign: 'right' },
+
+  cap: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6 },
 
   footer: {
     flexDirection: 'row',

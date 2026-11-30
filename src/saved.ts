@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import type { Evaluation, TradeLeg, TradeProposal } from './api';
+import { validate } from './api';
+import type { Evaluation, TradeLeg, TradeProposal, ValidationResult } from './api';
 
 /** A trade the user chose to keep. Stored on the device only. */
 export interface SavedTrade {
@@ -12,7 +13,14 @@ export interface SavedTrade {
   trade: TradeLeg[];
   /** Always true for new saves: only legal trades are saved. Opening one checks it again. */
   valid: boolean;
+  /** Each team's payroll against the cap lines, as it stood when saved. Missing on older saves until filled in. */
+  cap?: CapSnapshot;
 }
+
+export type CapSnapshot = Pick<ValidationResult, 'teams' | 'lines'>;
+
+const snapshot = (result: ValidationResult): CapSnapshot | undefined =>
+  result.lines && result.teams.length > 0 ? { teams: result.teams, lines: result.lines } : undefined;
 
 const STORAGE_KEY = 'trademic.saved-trades.v1';
 
@@ -60,9 +68,33 @@ export function saveTrade(evaluation: Evaluation): void {
       proposal: evaluation.proposal,
       trade: evaluation.trade,
       valid: evaluation.result.valid,
+      cap: snapshot(evaluation.result),
     },
     ...trades,
   ]);
+}
+
+let filling = false;
+
+/**
+ * Trades saved before the cap picture existed have none: this asks the server
+ * for each one's and keeps it. Quietly does nothing if the server is away.
+ */
+export async function fillCapPictures(): Promise<void> {
+  if (filling) return;
+  filling = true;
+  try {
+    for (const missing of trades.filter((t) => !t.cap)) {
+      const cap = snapshot((await validate(missing.proposal)).result);
+      if (!cap) return;
+      // The list may have changed while waiting.
+      changed(trades.map((t) => (t.id === missing.id ? { ...t, cap } : t)));
+    }
+  } catch {
+    // Tried again the next time the saved trades are shown.
+  } finally {
+    filling = false;
+  }
 }
 
 export function removeTrade(id: string): void {
