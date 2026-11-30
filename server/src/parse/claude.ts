@@ -37,6 +37,14 @@ function rosterText(league: League): string {
   return lines.join('\n');
 }
 
+/**
+ * Picking names out of a sentence is light work, so the smallest, cheapest
+ * model does it. Set TRADEMIC_CLAUDE_MODEL to try a larger one. A request the
+ * model declines is not retried elsewhere (this model has no server-side
+ * fallback): it is reported as an error, and the caller keeps its own answer.
+ */
+export const MODEL = process.env.TRADEMIC_CLAUDE_MODEL || 'claude-haiku-5-5';
+
 export function createClaudeExtractor(client: Anthropic = new Anthropic()): Extractor {
   return async (text, current, league) => {
     const userText = current?.transfers.length
@@ -44,11 +52,8 @@ export function createClaudeExtractor(client: Anthropic = new Anthropic()): Extr
       : `The fan said: ${text}`;
 
     const response = await client.beta.messages.parse({
-      model: 'claude-opus-5-5',
+      model: MODEL,
       max_tokens: 16000,
-      // If a safety classifier declines the request, the API retries on a fallback model.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       // Low effort: this is extraction, and the fan is waiting on a voice reply.
       output_config: { effort: 'low', format: betaZodOutputFormat(SpokenTradeSchema) },
       // The roster is the same on every request, so it is cached.

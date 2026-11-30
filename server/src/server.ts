@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
 import { currentLeague } from './data/current-2026-27.ts';
-import { ExtractionError, createClaudeExtractor } from './parse/claude.ts';
+import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { createRuleExtractor } from './parse/rules.ts';
@@ -139,6 +139,6 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`TradeMic rules engine listening on http://localhost:${PORT}`);
   console.log(
-    `Understanding speech with: ${hasClaude ? 'rule-based parser, then Claude when it is stuck' : 'rule-based parser (no API key set)'}`,
+    `Understanding speech with: ${hasClaude ? `rule-based parser, then Claude (${MODEL}) when it is stuck` : 'rule-based parser (no API key set)'}`,
   );
 });
