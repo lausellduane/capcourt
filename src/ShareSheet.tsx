@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Copy, Image as ImageIcon, Share2, X } from 'lucide-react-native';
+import { Copy, Download, Image as ImageIcon, Share2, X } from 'lucide-react-native';
+import { renderCardImage } from './cardImage';
+import type { CardImage } from './cardImage';
 import type { Theme } from './favorite';
 import type { SavedTrade } from './saved';
 import {
   canCopy,
   canShareImage,
+  canShareWebImage,
+  copyWebImage,
+  downloadWebImage,
   copyText,
   hasShareSheet,
   openShareSheet,
@@ -15,6 +20,8 @@ import {
   shareTargets,
   shareText,
   shareTo,
+  shareWebImage,
+  shareWebImageTo,
 } from './share';
 import { SHARE_CARD_WIDTH, ShareCard } from './TradeCards';
 import { COLORS, CONTENT_WIDTH } from './theme';
@@ -37,6 +44,25 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
   const PREVIEW = 0.5;
   // The card is as tall as its trade; the preview's frame follows once it is measured.
   const [cardHeight, setCardHeight] = useState(300);
+
+  // In a browser the picture is drawn when the sheet opens, so it is ready the moment a button is pressed.
+  const [webImage, setWebImage] = useState<CardImage | null>(null);
+  useEffect(() => {
+    let current = true;
+    let made: CardImage | null = null;
+    setWebImage(null);
+    if (trade) {
+      void renderCardImage(trade).then((image) => {
+        made = image;
+        if (current) setWebImage(image);
+        else if (image) URL.revokeObjectURL(image.url);
+      });
+    }
+    return () => {
+      current = false;
+      if (made) URL.revokeObjectURL(made.url);
+    };
+  }, [trade]);
 
   return (
     <Modal visible={trade !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -64,6 +90,12 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 <ShareCard ref={card} trade={trade} onHeight={setCardHeight} />
               </View>
             </View>
+          ) : webImage ? (
+            <Image
+              source={{ uri: webImage.url }}
+              style={[styles.imagePreview, { width: webImage.width * PREVIEW, height: webImage.height * PREVIEW }]}
+              accessibilityLabel="The picture that will be shared"
+            />
           ) : (
             <ScrollView style={styles.preview} contentContainerStyle={styles.previewContent}>
               <Text style={styles.previewText} selectable>
@@ -80,7 +112,11 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 onPress={async () =>
                   // Where a picture can be made, every network gets the picture; otherwise the text.
                   setNote(
-                    withImage ? await shareImageTo(target, card.current, trade) : await shareTo(target, trade),
+                    withImage
+                      ? await shareImageTo(target, card.current, trade)
+                      : webImage
+                        ? await shareWebImageTo(target, webImage)
+                        : await shareTo(target, trade),
                   )
                 }
                 accessibilityRole="button"
@@ -110,7 +146,44 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 <Text style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
               </TouchableOpacity>
             )}
-            {hasShareSheet() && (
+            {webImage && canShareWebImage(webImage.blob) && (
+              <TouchableOpacity
+                style={[styles.wide, { backgroundColor: theme.accent }]}
+                onPress={() => shareWebImage(webImage.blob, trade)}
+                accessibilityRole="button"
+                accessibilityLabel="Share as a picture"
+              >
+                <ImageIcon size={18} color={theme.onAccent} />
+                <Text style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
+              </TouchableOpacity>
+            )}
+            {webImage && (
+              <TouchableOpacity
+                style={[styles.wide, canShareWebImage(webImage.blob) ? styles.wideQuiet : { backgroundColor: theme.accent }]}
+                onPress={async () =>
+                  setNote((await copyWebImage(webImage.blob)) ? 'Picture copied.' : "This browser couldn't copy the picture.")
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Copy the picture"
+              >
+                <Copy size={18} color={canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent} />
+                <Text style={[styles.wideText, { color: canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent }]}>
+                  Copy picture
+                </Text>
+              </TouchableOpacity>
+            )}
+            {webImage && (
+              <TouchableOpacity
+                style={[styles.wide, styles.wideQuiet]}
+                onPress={() => downloadWebImage(webImage.url)}
+                accessibilityRole="button"
+                accessibilityLabel="Download the picture"
+              >
+                <Download size={18} color={COLORS.text} />
+                <Text style={[styles.wideText, { color: COLORS.text }]}>Download</Text>
+              </TouchableOpacity>
+            )}
+            {hasShareSheet() && !webImage && (
               <TouchableOpacity
                 style={[styles.wide, withImage ? styles.wideQuiet : { backgroundColor: theme.accent }]}
                 onPress={() => openShareSheet(trade)}
@@ -131,7 +204,7 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 accessibilityLabel="Copy the text"
               >
                 <Copy size={18} color={COLORS.text} />
-                <Text style={[styles.wideText, { color: COLORS.text }]}>Copy text</Text>
+                <Text style={[styles.wideText, { color: COLORS.text }]}>{webImage ? 'Text' : 'Copy text'}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -197,9 +270,10 @@ const styles = StyleSheet.create({
 
   note: { color: COLORS.text, fontSize: 13, textAlign: 'center', marginTop: 8 },
 
-  actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   wide: {
     flex: 1,
+    minWidth: 96,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -208,5 +282,5 @@ const styles = StyleSheet.create({
     borderRadius: 23,
   },
   wideQuiet: { backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.cardBorder },
-  wideText: { fontSize: 15, fontWeight: '700' },
+  wideText: { fontSize: 14, fontWeight: '700' },
 });

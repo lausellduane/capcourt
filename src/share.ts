@@ -208,6 +208,81 @@ export async function shareImageTo(
   return `Pick ${target.name} in the menu.`;
 }
 
+// ---- Pictures on the web ----
+
+/** Where to start a post with nothing filled in, for pasting a copied picture into. */
+const BLANK_COMPOSE: Record<string, string> = {
+  x: 'https://x.com/intent/post',
+  threads: 'https://www.threads.net/intent/post',
+  bluesky: 'https://bsky.app/intent/compose',
+  reddit: 'https://www.reddit.com/submit?type=IMAGE',
+  whatsapp: 'https://web.whatsapp.com/',
+  telegram: 'https://web.telegram.org/',
+  facebook: 'https://www.facebook.com/',
+  instagram: 'https://www.instagram.com/',
+};
+
+const fileOf = (blob: Blob) => new File([blob], 'trademic-trade.png', { type: 'image/png' });
+
+/** Whether this browser can hand a picture to its own share menu (most phones; some desktops). */
+export function canShareWebImage(blob: Blob): boolean {
+  try {
+    return onWeb && typeof navigator.share === 'function' && navigator.canShare?.({ files: [fileOf(blob)] }) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the browser's share menu with the picture. */
+export async function shareWebImage(blob: Blob, trade: SavedTrade): Promise<void> {
+  try {
+    await navigator.share({ files: [fileOf(blob)], title: shareTitle(trade) });
+  } catch {
+    // Closing the menu without choosing is not an error worth reporting.
+  }
+}
+
+/** Puts the picture on the clipboard, ready to paste into a post. */
+export async function copyWebImage(blob: Blob): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the picture as a file. */
+export function downloadWebImage(url: string): void {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'trademic-trade.png';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+/**
+ * Shares the picture to one network from a browser. A web page can't attach
+ * a picture to another site's post, so the picture is copied and the
+ * network's blank post opened, ready for a paste. Returns the note to show.
+ */
+export async function shareWebImageTo(
+  target: ShareTarget,
+  image: { blob: Blob; url: string },
+): Promise<string> {
+  const copied = await copyWebImage(image.blob);
+  if (!copied) {
+    downloadWebImage(image.url);
+    return `Picture saved to your downloads. Attach it to your ${target.name} ${target.id === 'email' ? 'message' : 'post'}.`;
+  }
+  const blank = BLANK_COMPOSE[target.id];
+  if (blank) open(blank);
+  return blank
+    ? `Picture copied. Paste it into ${target.name} with Ctrl+V.`
+    : `Picture copied. Paste it into your ${target.name === 'Email' ? 'email' : 'message'} with Ctrl+V.`;
+}
+
 function open(url: string): void {
   // On the web a new tab keeps the app open behind the compose page.
   if (onWeb && !/^(?:sms|mailto):/.test(url)) window.open(url, '_blank', 'noopener');

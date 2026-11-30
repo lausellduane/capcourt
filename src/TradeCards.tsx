@@ -33,7 +33,7 @@ const SHADE = 'rgba(0,0,0,0.5)';
 /** How far the seam between two halves leans, as a share of the card's width. */
 const LEAN = 0.05;
 
-const colorOf = (teamId: string) => TEAMS.find((t) => t.id === teamId)?.accent ?? COLORS.textMuted;
+export const colorOf = (teamId: string) => TEAMS.find((t) => t.id === teamId)?.accent ?? COLORS.textMuted;
 const savedOn = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -43,7 +43,7 @@ interface Incoming {
   from: string;
 }
 
-interface TeamSide {
+export interface TeamSide {
   id: string;
   name: string;
   /** Everything this team receives in the trade. */
@@ -51,7 +51,7 @@ interface TeamSide {
 }
 
 /** The trade from each team's point of view, in the order the teams first appear. */
-function sidesOf(trade: SavedTrade): TeamSide[] {
+export function sidesOf(trade: SavedTrade): TeamSide[] {
   const sides = new Map<string, TeamSide>();
   const side = (id: string, name: string) => {
     let s = sides.get(id);
