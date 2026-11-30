@@ -20,12 +20,15 @@ export interface DayTally {
   /** Higher or lower: right and wrong calls. */
   higherRight: number;
   higherWrong: number;
+  /** Blitz: right and wrong calls, in rounds played to the end. */
+  blitzRight: number;
+  blitzWrong: number;
 }
 
 export type Tallied = keyof DayTally;
 
 const STORAGE_KEY = 'trademic.days.v1';
-export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0 };
+export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0, blitzRight: 0, blitzWrong: 0 };
 
 let days: Record<string, DayTally> = {};
 const listeners = new Set<() => void>();
@@ -52,11 +55,12 @@ void AsyncStorage.getItem(STORAGE_KEY)
   })
   .catch(() => {});
 
-/** Adds one to today's count of something. */
-export function tally(what: Tallied): void {
+/** Adds to today's count of something: one, unless told how many. */
+export function tally(what: Tallied, by = 1): void {
+  if (by <= 0) return;
   const date = today();
   const day = { ...NO_GAMES, ...days[date] };
-  changed({ ...days, [date]: { ...day, [what]: day[what] + 1 } });
+  changed({ ...days, [date]: { ...day, [what]: day[what] + by } });
 }
 
 /** Forgets one game's results on every day, when that game's score is reset. */

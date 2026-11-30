@@ -1,16 +1,17 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, Gavel, Wrench } from 'lucide-react-native';
+import { ArrowUpDown, Gavel, Wrench, Zap } from 'lucide-react-native';
 import { useTheme } from './favorite';
 import { setSetting, useSettings } from './settings';
 import type { Settings } from './settings';
 import { COLORS } from './theme';
 
-// The short name fits three across on a phone; the title above the tabs gives the full one.
+// The short name fits four across on a phone; the title above the tabs gives the full one.
 const GAMES: { id: Settings['game']; name: string; short: string; Icon: typeof Gavel }[] = [
   { id: 'guess', name: 'Guess the verdict', short: 'Verdict', Icon: Gavel },
+  { id: 'blitz', name: 'Blitz', short: 'Blitz', Icon: Zap },
   { id: 'fix', name: 'Fix the trade', short: 'Fix', Icon: Wrench },
-  { id: 'higher', name: 'Higher or lower', short: 'Higher/lower', Icon: ArrowUpDown },
+  { id: 'higher', name: 'Higher or lower', short: 'Hi-Lo', Icon: ArrowUpDown },
 ];
 
 /** The games on the Play tab, side by side; the one chosen is remembered. */
@@ -48,7 +49,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     paddingVertical: 10,
     minHeight: 44,
     // Sits over the row's own line, so the chosen game's underline replaces it.

@@ -245,3 +245,22 @@ export function quizHints(result: ValidationResult, league: League): [string, st
     `${who} sends ${money(taker.outgoingSalary)} and would take back ${money(taker.incomingSalary)}: ${Math.round((taker.incomingSalary / Math.max(taker.outgoingSalary, 1)) * 100)}% of it.`,
   ];
 }
+
+/**
+ * The kinds of trade in a batch of Blitz trades, in order, for each level of
+ * Blitz: quick to read at first, closer as the round goes on.
+ */
+const BLITZ: Record<LevelId, LevelId[]> = {
+  rookie: ['rookie', 'rookie', 'rookie', 'rookie', 'rookie', 'rookie', 'rookie', 'rookie', 'rookie', 'rookie'],
+  pro: ['rookie', 'rookie', 'rookie', 'pro', 'rookie', 'pro', 'rookie', 'pro', 'pro', 'pro'],
+  allstar: ['pro', 'pro', 'allstar', 'pro', 'allstar', 'pro', 'allstar', 'allstar', 'pro', 'allstar'],
+  hof: ['allstar', 'allstar', 'hof', 'allstar', 'hof', 'allstar', 'hof', 'hof', 'allstar', 'hof'],
+};
+
+/** A batch of trades to call against the clock. */
+export const blitzTrades = (
+  league: League,
+  date: string,
+  random: Random = Math.random,
+  level: LevelId = 'pro',
+): TradeProposal[] => BLITZ[level].map((kind) => quizTrade(league, date, random, kind));

@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, CircleDollarSign, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Users, Wrench } from 'lucide-react-native';
+import { ArrowUpDown, CircleDollarSign, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
 import { useTheme } from './favorite';
 import { PressScale } from './flair';
 import type { Settings } from './settings';
@@ -31,6 +31,16 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: Skull, title: 'Hall of Famer', text: 'A boss fight with no hints. Five right calls beat the boss; three wrong ones and you are out.' },
     ],
   },
+  blitz: {
+    title: 'Blitz',
+    goal: 'Guess the verdict against the clock: score as many points as you can in 60 seconds.',
+    rules: [
+      { Icon: Zap, title: 'Make the call', text: 'Tap Legal or Not legal. The next trade comes up at once, with no explanation in between.' },
+      { Icon: Timer, title: 'The clock', text: 'Each right call scores a point. Each wrong call takes a point back and 3 seconds off the clock, so guessing blind does not pay.' },
+      { Icon: Flame, title: 'Levels', text: 'Rookie trades are one player each way and never close. Each level up brings bigger, tighter trades, and keeps its own best.' },
+      { Icon: Star, title: 'Afterwards', text: 'When time is up you see your score, your best, and why each trade you missed was legal or not.' },
+    ],
+  },
   higher: {
     title: 'Higher or lower',
     goal: "You are shown what one player is paid this season. Say whether the next player earns more or less.",
@@ -38,7 +48,7 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: ArrowUpDown, title: 'Make the call', text: 'Tap Higher if the second player earns more, Lower if he earns less. His salary is then shown.' },
       { Icon: Flame, title: 'The run', text: 'Get it right and he becomes the one to beat. One wrong call ends the run.' },
       { Icon: CircleDollarSign, title: 'What counts', text: "This season's salary only. No two players in a row are paid nearly the same." },
-      { Icon: Star, title: 'Your best', text: 'Your longest run is kept. Beat it.' },
+      { Icon: Star, title: 'Levels', text: 'Rookie pairs are far apart in pay; Hall of Famer pairs are almost level. Each level keeps its own best run.' },
     ],
   },
   fix: {
@@ -49,6 +59,7 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: Mic, title: 'Make a change', text: 'Say or type it: "add…", "remove…" or "swap… for…". The × beside a player takes him out.' },
       { Icon: Star, title: 'Tries and stars', text: 'Each different trade you check is a try. The card says how few changes it takes: match that for three stars.' },
       { Icon: Users, title: 'Rosters', text: 'Show rosters lists who each team can send, to tap in. It counts as a hint.' },
+      { Icon: Flame, title: 'Levels', text: 'Rookie shows the rosters for free and needs one change. Hall of Famer needs at least two and has no rosters.' },
       { Icon: Wrench, title: 'Stuck?', text: 'Start over puts the trade back as it was. Show a fix gives the answer and ends your streak.' },
     ],
   },

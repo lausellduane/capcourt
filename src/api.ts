@@ -93,7 +93,12 @@ export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`
 
 /** A trade that isn't legal, for the fixing game, with what a fix has to keep. */
 export type FixQuestion = Evaluation & { puzzle: FixPuzzle };
-export const fixPuzzle = () => post<FixQuestion>('/api/fix');
+export const fixPuzzle = (level: string) => post<FixQuestion>(`/api/fix?level=${level}`);
 
-/** A run of players for the higher-or-lower game. */
-export const higherDeck = async () => (await post<{ players: HigherPlayer[] }>('/api/higher')).players;
+/** A run of players for the higher-or-lower game; `after` is the salary of the man it carries on from. */
+export const higherDeck = async (level: string, after?: number) =>
+  (await post<{ players: HigherPlayer[] }>(`/api/higher?level=${level}${after ? `&after=${after}` : ''}`)).players;
+
+/** A batch of trades to call against the clock in Blitz. */
+export const blitzTrades = async (level: string) =>
+  (await post<{ trades: Evaluation[] }>(`/api/blitz?level=${level}`)).trades;

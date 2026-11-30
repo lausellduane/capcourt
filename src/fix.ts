@@ -1,12 +1,12 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSyncExternalStore } from 'react';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TradeProposal } from './api';
 import { clearTallies, tally } from './days';
+import { levelScores } from './levelScores';
+import type { LevelId } from './levelScores';
 
 export type { FixPuzzle };
 
-/** The score in the fixing game. Stored on the device only. */
+/** The score in the fixing game at one level. Stored on the device only. */
 export interface FixScore {
   fixed: number;
   gaveUp: number;
@@ -23,22 +23,8 @@ export interface FixScore {
   unaided: number;
 }
 
-const STORAGE_KEY = 'trademic.fix.v1';
 const EMPTY: FixScore = { fixed: 0, gaveUp: 0, streak: 0, best: 0, firstTry: 0, stars: 0, peeks: 0, unaided: 0 };
-
-let score = EMPTY;
-const listeners = new Set<() => void>();
-const changed = (next: FixScore, persist = true) => {
-  score = next;
-  for (const listener of listeners) listener();
-  if (persist) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-};
-
-void AsyncStorage.getItem(STORAGE_KEY)
-  .then((stored) => {
-    if (stored) changed({ ...EMPTY, ...(JSON.parse(stored) as Partial<FixScore>) }, false);
-  })
-  .catch(() => {});
+const store = levelScores('trademic.fix.v2', EMPTY, 'trademic.fix.v1');
 
 /**
  * Three stars for fixing it in as few tries as it has changes to make, two
@@ -49,11 +35,12 @@ export const fixStars = (tries: number, changes = 1) => (tries <= changes ? 3 : 
 
 /**
  * Counts a trade fixed in `tries` tries, when `changes` were needed, and returns
- * the streak it leaves. `peeked` says whether the rosters were shown for it.
+ * the streak it leaves. `peeked` says whether the rosters were asked for.
  */
-export function recordFix(tries: number, changes = 1, peeked = false): number {
+export function recordFix(level: LevelId, tries: number, changes = 1, peeked = false): number {
+  const score = store.get(level);
   const streak = score.streak + 1;
-  changed({
+  store.set(level, {
     ...score,
     fixed: score.fixed + 1,
     streak,
@@ -67,16 +54,17 @@ export function recordFix(tries: number, changes = 1, peeked = false): number {
 }
 
 /** Counts the rosters being shown, the moment they are. */
-export const recordPeek = () => changed({ ...score, peeks: score.peeks + 1 });
+export const recordPeek = (level: LevelId) => store.set(level, { ...store.get(level), peeks: store.get(level).peeks + 1 });
 
 /** Counts a trade the player asked to be shown the fix for. */
-export const recordGiveUp = () => {
-  changed({ ...score, gaveUp: score.gaveUp + 1, streak: 0 });
+export const recordGiveUp = (level: LevelId) => {
+  const score = store.get(level);
+  store.set(level, { ...score, gaveUp: score.gaveUp + 1, streak: 0 });
   tally('gaveUp');
 };
 
 export const resetFix = () => {
-  changed(EMPTY);
+  store.reset();
   clearTallies(['fixed', 'gaveUp']);
 };
 
@@ -86,14 +74,5 @@ export const keeps = (proposal: TradeProposal, keep: FixPuzzle['keep']) =>
     (t) => t.asset.kind === 'player' && t.asset.playerId === keep.playerId && t.from === keep.from && t.to === keep.to,
   );
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-export const useFixScore = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => score,
-    () => score,
-  );
+export const useFixScores = store.useAll;
+export const useFixScore = store.use;

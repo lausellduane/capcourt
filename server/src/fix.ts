@@ -5,6 +5,7 @@
  */
 import { validateTrade } from './engine/validate.ts';
 import type { FixPuzzle } from './fixPuzzle.ts';
+import type { LevelId } from './levels.ts';
 import { randomTrade } from './quiz.ts';
 import { suggestFixes } from './suggest.ts';
 import type { League, TradeProposal, TradeTransfer } from './types.ts';
@@ -12,6 +13,14 @@ import type { League, TradeProposal, TradeTransfer } from './types.ts';
 export type { FixPuzzle };
 
 const TRIES = 400;
+
+/** What a level's broken trades look like, and how many changes they must need. */
+const WANT: Record<LevelId, { shape: LevelId; fits: (changes: number) => boolean }> = {
+  rookie: { shape: 'rookie', fits: (changes) => changes === 1 },
+  pro: { shape: 'pro', fits: (changes) => changes === 1 },
+  allstar: { shape: 'allstar', fits: () => true },
+  hof: { shape: 'allstar', fits: (changes) => changes >= 2 },
+};
 
 const keyOf = (t: TradeTransfer) => `${t.from}>${t.to}:${JSON.stringify(t.asset)}`;
 
@@ -35,9 +44,13 @@ export function fixTrade(
   league: League,
   date: string,
   random: () => number = Math.random,
+  level: LevelId = 'pro',
 ): { proposal: TradeProposal; puzzle: FixPuzzle } {
+  const want = WANT[level];
+  // Kept in case nothing needs the number of changes the level asks for: a fixable trade matters more.
+  let spare: { proposal: TradeProposal; puzzle: FixPuzzle } | undefined;
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const proposal = randomTrade(league, date, 'pro', random);
+    const proposal = randomTrade(league, date, want.shape, random);
     if (!proposal || validateTrade(proposal, league).valid) continue;
 
     // The first player named sets the size of the deal: he is the one the trade is about.
@@ -52,7 +65,7 @@ export function fixTrade(
 
     const fixes = suggestFixes(proposal, league).filter((fix) => keeps(fix.proposal, keep));
     if (fixes.length === 0) continue;
-    return {
+    const found = {
       proposal,
       puzzle: {
         keep,
@@ -68,6 +81,11 @@ export function fixTrade(
         })),
       },
     };
+    if (want.fits(found.puzzle.changes)) return found;
+    spare ??= found;
+    // Looking for a rarer kind of puzzle is slow; after a fair search the spare will do.
+    if (attempt >= 60) break;
   }
+  if (spare) return spare;
   throw new Error('No trade to fix could be made from this league.');
 }

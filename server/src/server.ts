@@ -10,7 +10,7 @@ import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { levelOf } from './levels.ts';
 import { createRuleExtractor } from './parse/rules.ts';
-import { quizHints, quizTrade } from './quiz.ts';
+import { blitzTrades, quizHints, quizTrade } from './quiz.ts';
 import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
@@ -91,6 +91,9 @@ function daily(date: string) {
 
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
+  // The address without its question mark, and what follows it.
+  const { pathname: path, searchParams: query } = new URL(req.url ?? '/', 'http://localhost');
+  const askedLevel = () => levelOf(query.get('level')).id;
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
 
   // Names the phone's speech recognizer should expect, so unusual names are less
@@ -178,17 +181,37 @@ const server = createServer(async (req, res) => {
     }
   }
 
+  // A batch of trades to call against the clock. The fixes are never shown, so they aren't looked for.
+  // /api/blitz?level=rookie|pro|allstar|hof sets how hard they are.
+  if (req.method === 'GET' && path === '/api/blitz') {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const trades = blitzTrades(currentLeague, today, Math.random, askedLevel()).map((proposal) => ({
+        ...evaluate(proposal, currentLeague, false),
+        reply: '',
+      }));
+      return send(res, 200, { trades });
+    } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
   // A run of players for the higher-or-lower game, each to be compared with the one before.
-  if (req.method === 'GET' && req.url === '/api/higher') {
-    return send(res, 200, { players: higherDeck(currentLeague) });
+  // /api/higher?level=...&after=<salary> continues a run from a man on that salary.
+  if (req.method === 'GET' && path === '/api/higher') {
+    const after = Number(query.get('after'));
+    return send(res, 200, {
+      players: higherDeck(currentLeague, 40, Math.random, askedLevel(), after > 0 ? after : undefined),
+    });
   }
 
   // A made-up trade that isn't legal, for the fixing game, with what a fix has to keep.
   // The fixes the server already knows are sent along; the app shows them only if the player gives up.
-  if (req.method === 'GET' && req.url === '/api/fix') {
+  // /api/fix?level=... sets how big the trade is and how many changes it needs.
+  if (req.method === 'GET' && path === '/api/fix') {
     try {
       const today = new Date().toISOString().slice(0, 10);
-      const { proposal, puzzle } = fixTrade(currentLeague, today);
+      const { proposal, puzzle } = fixTrade(currentLeague, today, Math.random, askedLevel());
       // The reply and the suggestions would give the answer away, and the app has the fixes it needs in the puzzle.
       return send(res, 200, { ...evaluate(proposal, currentLeague), reply: '', suggestions: [], puzzle });
     } catch (e) {

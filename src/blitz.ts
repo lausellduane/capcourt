@@ -1,0 +1,50 @@
+import { clearTallies, tally } from './days';
+import { levelScores } from './levelScores';
+import type { LevelId } from './levelScores';
+
+/** The score in Blitz at one level. Stored on the device only. */
+export interface BlitzScore {
+  /** Rounds played to the end of the clock. */
+  rounds: number;
+  /** The most points in one round. */
+  best: number;
+  /** The last round's points. */
+  last: number;
+  /** Calls in all. */
+  right: number;
+  wrong: number;
+}
+
+const EMPTY: BlitzScore = { rounds: 0, best: 0, last: 0, right: 0, wrong: 0 };
+const store = levelScores('trademic.blitz.v2', EMPTY, 'trademic.blitz.v1');
+
+/**
+ * A round's points: one for each right call, less one for each wrong one, so
+ * tapping without reading comes to nothing. Never below zero.
+ */
+export const blitzPoints = (right: number, wrong: number) => Math.max(0, right - wrong);
+
+/** Counts a finished round. Returns true when it beat the level's best so far. */
+export function recordBlitz(level: LevelId, right: number, wrong: number): boolean {
+  const score = store.get(level);
+  const points = blitzPoints(right, wrong);
+  const record = points > score.best;
+  store.set(level, {
+    rounds: score.rounds + 1,
+    best: Math.max(score.best, points),
+    last: points,
+    right: score.right + right,
+    wrong: score.wrong + wrong,
+  });
+  tally('blitzRight', right);
+  tally('blitzWrong', wrong);
+  return record;
+}
+
+export const resetBlitz = () => {
+  store.reset();
+  clearTallies(['blitzRight', 'blitzWrong']);
+};
+
+export const useBlitzScores = store.useAll;
+export const useBlitzScore = store.use;

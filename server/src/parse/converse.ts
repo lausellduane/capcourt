@@ -92,10 +92,14 @@ function describeTrade(proposal: TradeProposal, league: League): TradeLeg[] {
   return [...legs.values()];
 }
 
-/** Validates an exact proposal and packages everything the client shows and speaks. */
-export function evaluate(proposal: TradeProposal, league: League): Evaluation {
+/**
+ * Validates an exact proposal and packages everything the client shows and
+ * speaks. Looking for fixes is the slow part; `fixes` false skips it, for
+ * callers that would not show them.
+ */
+export function evaluate(proposal: TradeProposal, league: League, fixes = true): Evaluation {
   const result = validateTrade(proposal, league);
-  const suggestions = result.valid ? [] : suggestFixes(proposal, league);
+  const suggestions = result.valid || !fixes ? [] : suggestFixes(proposal, league);
   return {
     status: 'validated',
     reply: speak(result, suggestions, league),

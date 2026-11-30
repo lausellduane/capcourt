@@ -1,8 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSyncExternalStore } from 'react';
 import { clearTallies, tally } from './days';
+import { levelScores } from './levelScores';
+import type { LevelId } from './levelScores';
 
-/** The score in the higher-or-lower game. Stored on the device only. */
+/** The score in the higher-or-lower game at one level. Stored on the device only. */
 export interface HigherScore {
   right: number;
   wrong: number;
@@ -14,27 +14,14 @@ export interface HigherScore {
   runs: number;
 }
 
-const STORAGE_KEY = 'trademic.higher.v1';
 const EMPTY: HigherScore = { right: 0, wrong: 0, streak: 0, best: 0, runs: 0 };
-
-let score = EMPTY;
-const listeners = new Set<() => void>();
-const changed = (next: HigherScore, persist = true) => {
-  score = next;
-  for (const listener of listeners) listener();
-  if (persist) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-};
-
-void AsyncStorage.getItem(STORAGE_KEY)
-  .then((stored) => {
-    if (stored) changed({ ...EMPTY, ...(JSON.parse(stored) as Partial<HigherScore>) }, false);
-  })
-  .catch(() => {});
+const store = levelScores('trademic.higher.v2', EMPTY, 'trademic.higher.v1');
 
 /** Counts an answer and returns the run it leaves. */
-export function recordHigher(correct: boolean): number {
+export function recordHigher(level: LevelId, correct: boolean): number {
+  const score = store.get(level);
   const streak = correct ? score.streak + 1 : 0;
-  changed({
+  store.set(level, {
     right: score.right + (correct ? 1 : 0),
     wrong: score.wrong + (correct ? 0 : 1),
     streak,
@@ -46,18 +33,9 @@ export function recordHigher(correct: boolean): number {
 }
 
 export const resetHigher = () => {
-  changed(EMPTY);
+  store.reset();
   clearTallies(['higherRight', 'higherWrong']);
 };
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-export const useHigherScore = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => score,
-    () => score,
-  );
+export const useHigherScores = store.useAll;
+export const useHigherScore = store.use;

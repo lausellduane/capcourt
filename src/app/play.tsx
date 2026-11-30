@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AccentScroll } from '../AccentScroll';
+import { BlitzGame } from '../BlitzGame';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Flame, Heart, Lightbulb, Lock, Skull, XCircle } from 'lucide-react-native';
 import { ZONE_NAME, capBefore, millions } from '../../server/src/capView';
@@ -85,7 +86,7 @@ function BossBar({ health, lives, bossHit, playerHit, wins, losses }: BossBarPro
 /** The Play tab: whichever game was last chosen. */
 export default function PlayScreen() {
   const { game } = useSettings();
-  return game === 'fix' ? <FixGame /> : game === 'higher' ? <HigherGame /> : <GuessGame />;
+  return game === 'fix' ? <FixGame /> : game === 'higher' ? <HigherGame /> : game === 'blitz' ? <BlitzGame /> : <GuessGame />;
 }
 
 function GuessGame() {

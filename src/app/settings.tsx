@@ -5,11 +5,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Play } from 'lucide-react-native';
 import { DOCK_SPACE } from '../Dock';
 import { LEVELS } from '../../server/src/levels';
+import type { LevelId } from '../../server/src/levels';
+import { resetBlitz, useBlitzScores } from '../blitz';
 import { resetDaily, useDaily } from '../daily';
 import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, useTheme } from '../favorite';
-import { resetFix, useFixScore } from '../fix';
-import { resetHigher, useHigherScore } from '../higher';
+import { resetFix, useFixScores } from '../fix';
+import { resetHigher, useHigherScores } from '../higher';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
@@ -50,6 +52,47 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
   );
 }
 
+interface GameScoresProps {
+  title: string;
+  onReset: () => void;
+  /** A level's score in words, or null if it hasn't been played. */
+  lines: (level: LevelId) => { tally: string; more: string } | null;
+}
+
+/** One game's score, level by level, with a button to reset all of it. */
+function GameScores({ title, onReset, lines }: GameScoresProps) {
+  const rows = LEVELS.map((level) => ({ level, line: lines(level.id) }));
+  const played = rows.some((row) => row.line !== null);
+  return (
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <View style={styles.rowText}>
+          <Text style={styles.label}>{title}</Text>
+          <Text style={styles.hint}>Each level keeps its own score.</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.reset}
+          onPress={onReset}
+          disabled={!played}
+          accessibilityRole="button"
+          accessibilityLabel={`Reset the ${title} score for every level`}
+        >
+          <Text style={[styles.resetText, !played && { opacity: 0.4 }]}>Reset</Text>
+        </TouchableOpacity>
+      </View>
+      {rows.map(({ level, line }) => (
+        <View key={level.id} style={[styles.levelRow, styles.divided]}>
+          <View style={styles.levelHead}>
+            <Text style={styles.levelName}>{level.name}</Text>
+            <Text style={styles.levelTally}>{line?.tally ?? 'Not played yet'}</Text>
+          </View>
+          {line && <Text style={styles.hint}>{line.more}</Text>}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const theme = useTheme();
   const settings = useSettings();
@@ -58,8 +101,9 @@ export default function SettingsScreen() {
   const [calendar, setCalendar] = useState(false);
   // The guessing game keeps a score for each level.
   const quizScores = useQuizScores();
-  const fix = useFixScore();
-  const higher = useHigherScore();
+  const fix = useFixScores();
+  const higher = useHigherScores();
+  const blitz = useBlitzScores();
   const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -252,49 +296,48 @@ export default function SettingsScreen() {
             })}
           </View>
 
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.rowText}>
-                <Text style={styles.label}>Fix the trade: {fix.fixed} fixed</Text>
-                <Text style={styles.hint}>
-                  {fix.fixed + fix.gaveUp === 0
-                    ? 'Not played yet.'
-                    : `${fix.gaveUp} given up · streak ${fix.streak} · best ${fix.best} · ${fix.firstTry} without a wasted try · ${fix.stars} ${fix.stars === 1 ? 'star' : 'stars'} · rosters shown ${fix.peeks} ${fix.peeks === 1 ? 'time' : 'times'}, ${fix.unaided} fixed without them`}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.reset}
-                onPress={resetFix}
-                disabled={fix.fixed + fix.gaveUp === 0}
-                accessibilityRole="button"
-                accessibilityLabel="Reset the fixing game score"
-              >
-                <Text style={[styles.resetText, fix.fixed + fix.gaveUp === 0 && { opacity: 0.4 }]}>Reset</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <GameScores
+            title="Blitz"
+            onReset={resetBlitz}
+            lines={(level) => {
+              const score = blitz[level];
+              if (score.rounds === 0) return null;
+              return {
+                tally: `best ${score.best} ${score.best === 1 ? 'point' : 'points'}`,
+                more: `${score.rounds} ${score.rounds === 1 ? 'round' : 'rounds'} · last ${score.last} · ${score.right} right, ${score.wrong} wrong in all`,
+              };
+            }}
+          />
 
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.rowText}>
-                <Text style={styles.label}>Higher or lower: best run {higher.best}</Text>
-                <Text style={styles.hint}>
-                  {higher.right + higher.wrong === 0
-                    ? 'Not played yet.'
-                    : `${higher.right} right, ${higher.wrong} wrong · ${higher.runs} ${higher.runs === 1 ? 'run' : 'runs'} finished · on ${higher.streak} now`}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.reset}
-                onPress={resetHigher}
-                disabled={higher.right + higher.wrong === 0}
-                accessibilityRole="button"
-                accessibilityLabel="Reset the higher or lower score"
-              >
-                <Text style={[styles.resetText, higher.right + higher.wrong === 0 && { opacity: 0.4 }]}>Reset</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <GameScores
+            title="Fix the trade"
+            onReset={resetFix}
+            lines={(level) => {
+              const score = fix[level];
+              if (score.fixed + score.gaveUp === 0) return null;
+              return {
+                tally: `${score.fixed} fixed, ${score.gaveUp} given up`,
+                more:
+                  `Streak ${score.streak} · best ${score.best} · ${score.firstTry} without a wasted try · ${score.stars} ${score.stars === 1 ? 'star' : 'stars'}` +
+                  (level === 'pro' || level === 'allstar'
+                    ? ` · rosters shown ${score.peeks} ${score.peeks === 1 ? 'time' : 'times'}, ${score.unaided} fixed without them`
+                    : ''),
+              };
+            }}
+          />
+
+          <GameScores
+            title="Higher or lower"
+            onReset={resetHigher}
+            lines={(level) => {
+              const score = higher[level];
+              if (score.right + score.wrong === 0) return null;
+              return {
+                tally: `best run ${score.best}`,
+                more: `${score.right} right, ${score.wrong} wrong · ${score.runs} ${score.runs === 1 ? 'run' : 'runs'} finished · on ${score.streak} now`,
+              };
+            }}
+          />
 
           <View style={styles.card}>
             <View style={styles.row}>

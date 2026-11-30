@@ -29,14 +29,23 @@ import { Appear, Aurora, Confetti, Pop, PressScale, PulseRings, Reveal, SplitTex
 import { GameSwitch } from './GameSwitch';
 import { HowToPlay } from './HowToPlay';
 import { useMic } from './mic';
+import { LevelPicker } from './LevelPicker';
 import { isMilestone } from './quiz';
 import { keyOf } from './saved';
 import { FixScoreboard } from './Scoreboard';
-import { useSettings } from './settings';
+import { setSetting, useSettings } from './settings';
+import type { LevelId } from './levelScores';
 import { COLORS, CONTENT_WIDTH } from './theme';
 import { say, stopSpeaking } from './voice';
 
 const GOLD = '#f59e0b';
+
+const ABOUT: Record<LevelId, string> = {
+  rookie: 'One player each way. One change fixes it, and the rosters are open.',
+  pro: 'One or two players a side. One change fixes it.',
+  allstar: 'Bigger packages. It can take two or three changes.',
+  hof: 'At least two changes, and no rosters to look at.',
+};
 
 interface Note {
   text: string;
@@ -48,8 +57,8 @@ export function FixGame() {
   const insets = useSafeAreaInsets();
   const keyboardUp = useKeyboardVisible();
   const dockRoom = keyboardUp ? 0 : DOCK_SPACE + Math.max(insets.bottom, 10);
-  const { muted } = useSettings();
-  const { streak } = useFixScore();
+  const { muted, fixLevel: level } = useSettings();
+  const { streak } = useFixScore(level);
 
   // The trade as it was dealt, and as the player has changed it so far.
   const [question, setQuestion] = useState<FixQuestion | null>(null);
@@ -85,7 +94,7 @@ export function FixGame() {
     setLoading(true);
     setError('');
     try {
-      const fresh = await fixPuzzle();
+      const fresh = await fixPuzzle(level);
       tried.current = new Set([keyOf(fresh.proposal)]);
       pending.current = undefined;
       setQuestion(fresh);
@@ -101,7 +110,7 @@ export function FixGame() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [level]);
 
   useEffect(() => {
     void next();
@@ -161,7 +170,7 @@ export function FixGame() {
     setCurrent(result);
 
     if (result.result.valid) {
-      const now = recordFix(count, changes, peeked);
+      const now = recordFix(level, count, changes, peeked);
       setOutcome('fixed');
       setNote(null);
       setCheers((n) => n + 1);
@@ -221,7 +230,7 @@ export function FixGame() {
     if (!question || outcome) return;
     stopSpeaking();
     mic.cancel();
-    recordGiveUp();
+    recordGiveUp(level);
     setCurrent(question);
     setOutcome('gaveUp');
     setNote(null);
@@ -234,6 +243,8 @@ export function FixGame() {
   const changed = question !== null && current !== null && keyOf(current.proposal) !== keyOf(question.proposal);
   const stars = fixStars(tries, question?.puzzle.changes);
   const rosters = question?.puzzle.rosters ?? [];
+  // Rookie shows the rosters from the start, at no cost; Hall of Famer never does.
+  const rostersOpen = level === 'rookie' || (peeked && level !== 'hof');
   const inDeal = new Set(current?.proposal.transfers.map((t) => (t.asset.kind === 'player' ? t.asset.playerId : '')));
   /** The id of a player shown in the trade, found by his team and name. */
   const idOf = (teamId: string, name: string) =>
@@ -252,7 +263,8 @@ export function FixGame() {
           <HowToPlay game="fix" />
         </View>
         <GameSwitch />
-        <FixScoreboard />
+        <LevelPicker level={level} onChange={(next) => setSetting('fixLevel', next)} about={ABOUT} />
+        <FixScoreboard level={level} />
 
         <AccentScroll
           ref={scrollRef}
@@ -422,12 +434,12 @@ export function FixGame() {
                   </View>
                 )}
 
-                {outcome === null && rosters.length > 0 && !peeked && (
+                {outcome === null && rosters.length > 0 && !rostersOpen && level !== 'hof' && (
                   <TouchableOpacity
                     style={styles.peek}
                     onPress={() => {
                       setPeeked(true);
-                      recordPeek();
+                      recordPeek(level);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Show both rosters. Counts as a hint"
@@ -437,7 +449,7 @@ export function FixGame() {
                   </TouchableOpacity>
                 )}
 
-                {outcome === null && rosters.length > 0 && peeked && (
+                {outcome === null && rosters.length > 0 && rostersOpen && (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: theme.accent }]}>TAP A PLAYER TO ADD HIM</Text>
                     {rosters.map((roster) => {

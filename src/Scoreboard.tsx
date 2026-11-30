@@ -104,8 +104,8 @@ export function QuizScoreboard({ level }: { level: LevelId }) {
 }
 
 /** The score in the fixing game: trades fixed in a row, and the totals. */
-export function FixScoreboard() {
-  const score = useFixScore();
+export function FixScoreboard({ level }: { level: LevelId }) {
+  const score = useFixScore(level);
   return (
     <ScoreStrip
       streak={score.streak}
@@ -120,8 +120,8 @@ export function FixScoreboard() {
 }
 
 /** The score in the higher-or-lower game: the run going on, the best one, and the totals. */
-export function HigherScoreboard() {
-  const score = useHigherScore();
+export function HigherScoreboard({ level }: { level: LevelId }) {
+  const score = useHigherScore(level);
   return (
     <ScoreStrip
       streak={score.streak}

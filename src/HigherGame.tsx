@@ -17,6 +17,9 @@ import { Appear, Aurora, Confetti, Pop, PressScale, Reveal, SplitText } from './
 import { GameSwitch } from './GameSwitch';
 import { recordHigher, useHigherScore } from './higher';
 import { HowToPlay } from './HowToPlay';
+import { LevelPicker } from './LevelPicker';
+import type { LevelId } from './levelScores';
+import { setSetting, useSettings } from './settings';
 import { isMilestone } from './quiz';
 import { HigherScoreboard } from './Scoreboard';
 import { COLORS, CONTENT_WIDTH } from './theme';
@@ -24,11 +27,19 @@ import { COLORS, CONTENT_WIDTH } from './theme';
 /** How long a right answer is shown before the next player comes up. */
 const PAUSE = 1100;
 
+const ABOUT: Record<LevelId, string> = {
+  rookie: 'Pairs far apart in pay.',
+  pro: 'Closer pairs, but never a coin toss.',
+  allstar: 'Often only a few million apart.',
+  hof: 'Paid almost the same. Good luck.',
+};
+
 export function HigherGame() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const dockRoom = DOCK_SPACE + Math.max(insets.bottom, 10);
-  const { streak, best } = useHigherScore();
+  const level = useSettings().higherLevel;
+  const { streak, best } = useHigherScore(level);
 
   // The players still to come; the first two are the pair on show.
   const [deck, setDeck] = useState<HigherPlayer[]>([]);
@@ -48,18 +59,21 @@ export function HigherGame() {
     setLoading(true);
     setError('');
     try {
-      const fresh = await higherDeck();
-      // The man kept isn't dealt again, nor followed by someone paid the same.
-      const rest = keep ? fresh.filter((p) => p.id !== keep.id && p.salary !== keep.salary) : fresh;
-      setDeck(keep ? [keep, ...rest] : rest);
+      // The server measures the first of them against the man kept.
+      const fresh = await higherDeck(level, keep?.salary);
+      setDeck(keep ? [keep, ...fresh.filter((p) => p.id !== keep.id)] : fresh);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [level]);
 
+  // A new run at the start, and whenever the level changes.
   useEffect(() => {
+    setGuess(null);
+    setEnded(null);
+    setDeck([]);
     void deal();
     return () => clearTimeout(timer.current);
   }, [deal]);
@@ -71,7 +85,7 @@ export function HigherGame() {
     setGuess(call);
     const right = (hidden.salary > known.salary) === (call === 'higher');
     const was = streakRef.current;
-    const now = recordHigher(right);
+    const now = recordHigher(level, right);
     if (!right) {
       setMisses((n) => n + 1);
       setEnded(was);
@@ -110,7 +124,8 @@ export function HigherGame() {
           <HowToPlay game="higher" />
         </View>
         <GameSwitch />
-        <HigherScoreboard />
+        <LevelPicker level={level} onChange={(next) => setSetting('higherLevel', next)} about={ABOUT} />
+        <HigherScoreboard level={level} />
 
         <AccentScroll contentContainerStyle={{ paddingBottom: dockRoom + 12 }}>
           {error ? (

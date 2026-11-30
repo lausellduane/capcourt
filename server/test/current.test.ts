@@ -8,7 +8,7 @@ import { createRuleExtractor } from '../src/parse/rules.ts';
 import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
 import { changesBetween, fixTrade, keeps } from '../src/fix.ts';
 import { higherDeck } from '../src/higher.ts';
-import { quizHints, quizTrade } from '../src/quiz.ts';
+import { blitzTrades, quizHints, quizTrade } from '../src/quiz.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
 import type { TradeProposal } from '../src/types.ts';
@@ -664,4 +664,52 @@ test('a higher-or-lower deck never puts two players on nearly the same pay side 
     const [a, b] = [deck[i - 1].salary, deck[i].salary];
     assert.ok(Math.abs(a - b) >= Math.min(a, b) * 0.04, `${deck[i - 1].name} and ${deck[i].name}`);
   }
+});
+
+test('a Blitz batch is ten two-team trades with both verdicts in it', () => {
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const trades = blitzTrades(currentLeague, '2026-11-30', random);
+  assert.equal(trades.length, 10);
+  const verdicts = trades.map((proposal) => {
+    assert.equal(new Set(proposal.transfers.flatMap((t) => [t.from, t.to])).size, 2);
+    return validateTrade(proposal, currentLeague).valid;
+  });
+  assert.ok(verdicts.includes(true) && verdicts.includes(false));
+});
+
+test('each level of the games deals what it says', () => {
+  let seed = 23;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  // Fix the trade: one change on the lower levels, at least two on the highest.
+  for (const level of ['rookie', 'pro'] as const) {
+    assert.equal(fixTrade(currentLeague, '2026-11-30', random, level).puzzle.changes, 1);
+  }
+  assert.ok(fixTrade(currentLeague, '2026-11-30', random, 'hof').puzzle.changes >= 2);
+
+  // Higher or lower: far apart at the bottom, close at the top.
+  const gaps = (level: 'rookie' | 'hof') => {
+    const deck = higherDeck(currentLeague, 20, random, level);
+    return deck.slice(1).map((p, i) => Math.abs(p.salary - deck[i].salary) / Math.min(p.salary, deck[i].salary));
+  };
+  assert.ok(gaps('rookie').every((by) => by >= 0.6));
+  const tight = gaps('hof');
+  assert.ok(tight.every((by) => by >= 0.02));
+  assert.ok(tight.filter((by) => by <= 0.15).length >= tight.length / 2, 'most Hall of Famer pairs are close');
+
+  // A run that continues is measured from the man it follows.
+  const next = higherDeck(currentLeague, 1, random, 'rookie', 10_000_000)[0];
+  assert.ok(Math.abs(next.salary - 10_000_000) / Math.min(next.salary, 10_000_000) >= 0.6);
+
+  // Blitz: three-team trades only on the highest level.
+  const teams = (level: 'rookie' | 'hof') =>
+    blitzTrades(currentLeague, '2026-11-30', random, level).map((t) => new Set(t.transfers.flatMap((x) => [x.from, x.to])).size);
+  assert.ok(teams('rookie').every((n) => n === 2));
+  assert.ok(teams('hof').includes(3));
 });
