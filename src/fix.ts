@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TradeProposal } from './api';
+import { clearTallies, tally } from './days';
 
 export type { FixPuzzle };
 
@@ -61,6 +62,7 @@ export function recordFix(tries: number, changes = 1, peeked = false): number {
     stars: score.stars + fixStars(tries, changes),
     unaided: score.unaided + (peeked ? 0 : 1),
   });
+  tally('fixed');
   return streak;
 }
 
@@ -68,9 +70,15 @@ export function recordFix(tries: number, changes = 1, peeked = false): number {
 export const recordPeek = () => changed({ ...score, peeks: score.peeks + 1 });
 
 /** Counts a trade the player asked to be shown the fix for. */
-export const recordGiveUp = () => changed({ ...score, gaveUp: score.gaveUp + 1, streak: 0 });
+export const recordGiveUp = () => {
+  changed({ ...score, gaveUp: score.gaveUp + 1, streak: 0 });
+  tally('gaveUp');
+};
 
-export const resetFix = () => changed(EMPTY);
+export const resetFix = () => {
+  changed(EMPTY);
+  clearTallies(['fixed', 'gaveUp']);
+};
 
 /** Whether a trade still has the puzzle's main player going where he was going. The server checks the same way. */
 export const keeps = (proposal: TradeProposal, keep: FixPuzzle['keep']) =>

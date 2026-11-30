@@ -1,0 +1,84 @@
+/**
+ * What was played each day, for the calendar: trades proposed, verdicts
+ * guessed and trades fixed. The games keep their own running scores; this is
+ * only the same results filed by date. Stored on the device only.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+import { today } from './daily';
+
+export interface DayTally {
+  /** Trades proposed on the Trade tab that passed, and that didn't. */
+  legal: number;
+  illegal: number;
+  /** Guess the verdict: right and wrong calls, across every level. */
+  right: number;
+  wrong: number;
+  /** Fix the trade: trades fixed, and given up on. */
+  fixed: number;
+  gaveUp: number;
+}
+
+export type Tallied = keyof DayTally;
+
+const STORAGE_KEY = 'trademic.days.v1';
+export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0 };
+
+let days: Record<string, DayTally> = {};
+const listeners = new Set<() => void>();
+const changed = (next: Record<string, DayTally>, persist = true) => {
+  days = next;
+  for (const listener of listeners) listener();
+  if (persist) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+};
+
+// Anything counted before the stored days were read is added to them, not lost.
+void AsyncStorage.getItem(STORAGE_KEY)
+  .then((stored) => {
+    if (!stored) return;
+    const saved = JSON.parse(stored) as Record<string, Partial<DayTally>>;
+    const next: Record<string, DayTally> = {};
+    for (const date of new Set([...Object.keys(saved), ...Object.keys(days)])) {
+      const early = days[date] ?? NO_GAMES;
+      const kept = { ...NO_GAMES, ...saved[date] };
+      next[date] = Object.fromEntries(
+        (Object.keys(NO_GAMES) as Tallied[]).map((key) => [key, kept[key] + early[key]]),
+      ) as unknown as DayTally;
+    }
+    changed(next, Object.keys(days).length > 0);
+  })
+  .catch(() => {});
+
+/** Adds one to today's count of something. */
+export function tally(what: Tallied): void {
+  const date = today();
+  const day = days[date] ?? NO_GAMES;
+  changed({ ...days, [date]: { ...day, [what]: day[what] + 1 } });
+}
+
+/** Forgets one game's results on every day, when that game's score is reset. */
+export function clearTallies(what: Tallied[]): void {
+  const next: Record<string, DayTally> = {};
+  for (const [date, day] of Object.entries(days)) {
+    const cleared = { ...day };
+    for (const key of what) cleared[key] = 0;
+    if (Object.values(cleared).some((n) => n > 0)) next[date] = cleared;
+  }
+  changed(next);
+}
+
+/** Whether anything besides the daily challenge was played that day. */
+export const playedAny = (day: DayTally | undefined) => day !== undefined && Object.values(day).some((n) => n > 0);
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** Every day's results, by date; re-renders when one changes. */
+export const useDays = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => days,
+    () => days,
+  );

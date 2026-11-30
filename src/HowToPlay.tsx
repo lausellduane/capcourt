@@ -1,0 +1,162 @@
+/**
+ * How each game on the Play tab works, in a few lines, on a card in the middle of the screen. Shown by itself the
+ * first time a game is opened, and from the "?" by its title after that.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Users, Wrench } from 'lucide-react-native';
+import { useTheme } from './favorite';
+import { PressScale } from './flair';
+import type { Settings } from './settings';
+import { COLORS, CONTENT_WIDTH } from './theme';
+
+type Game = Settings['game'];
+
+interface Rule {
+  Icon: typeof Lock;
+  title: string;
+  text: string;
+}
+
+const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
+  guess: {
+    title: 'Guess the verdict',
+    goal: 'You are shown a made-up trade and where each team stands. Decide whether the league would allow it.',
+    rules: [
+      { Icon: Gavel, title: 'Make the call', text: 'Tap Legal or Not legal. The answer comes with the reasons, so each trade teaches a rule.' },
+      { Icon: Flame, title: 'Streaks', text: 'Right calls in a row build a streak. One wrong call ends it.' },
+      { Icon: Lightbulb, title: 'Hints', text: 'A hint points at what decides the trade without giving the answer. Hints used are counted.' },
+      { Icon: Star, title: 'Levels', text: 'Each level has harder trades, fewer hints and its own score. Rookie is never close; All Star comes down to a few million.' },
+      { Icon: Skull, title: 'Hall of Famer', text: 'A boss fight with no hints. Five right calls beat the boss; three wrong ones and you are out.' },
+    ],
+  },
+  fix: {
+    title: 'Fix the trade',
+    goal: 'You are shown a trade that breaks the rules, and why. Change it until it is legal.',
+    rules: [
+      { Icon: Lock, title: 'One player stays', text: 'The player with the lock has to stay in the deal, going to the same team. Everything else can change.' },
+      { Icon: Mic, title: 'Make a change', text: 'Say or type it: "add…", "remove…" or "swap… for…". The × beside a player takes him out.' },
+      { Icon: Star, title: 'Tries and stars', text: 'Each different trade you check is a try. The card says how few changes it takes: match that for three stars.' },
+      { Icon: Users, title: 'Rosters', text: 'Show rosters lists who each team can send, to tap in. It counts as a hint.' },
+      { Icon: Wrench, title: 'Stuck?', text: 'Start over puts the trade back as it was. Show a fix gives the answer and ends your streak.' },
+    ],
+  },
+};
+
+const seenKey = (game: Game) => `trademic.rules.seen.${game}`;
+
+/** The "?" button for a game, and the card it opens. */
+export function HowToPlay({ game }: { game: Game }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const { title, goal, rules } = RULES[game];
+
+  // Opens by itself the first time the game is seen on this device.
+  useEffect(() => {
+    let current = true;
+    AsyncStorage.getItem(seenKey(game))
+      .then((seen) => {
+        if (current && !seen) setOpen(true);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [game]);
+
+  const close = () => {
+    setOpen(false);
+    void AsyncStorage.setItem(seenKey(game), '1').catch(() => {});
+  };
+
+  return (
+    <>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`How to play ${title}`}
+        hitSlop={6}
+      >
+        <CircleHelp size={20} color={COLORS.text} />
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Close how to play">
+          {/* Taps on the sheet itself don't close it. */}
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.label}>HOW TO PLAY</Text>
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+            <Text style={styles.goal}>{goal}</Text>
+
+            {rules.map(({ Icon, title: name, text }) => (
+              <View key={name} style={styles.rule}>
+                <View style={[styles.icon, { backgroundColor: theme.accentSoft, borderColor: theme.accentDark }]}>
+                  <Icon size={15} color={theme.accent} />
+                </View>
+                <View style={styles.ruleText}>
+                  <Text style={styles.ruleTitle}>{name}</Text>
+                  <Text style={styles.ruleBody}>{text}</Text>
+                </View>
+              </View>
+            ))}
+
+            <PressScale
+              style={[styles.done, { backgroundColor: theme.accent }]}
+              onPress={close}
+              accessibilityRole="button"
+              accessibilityLabel="Got it"
+            >
+              <Text style={[styles.doneText, { color: theme.onAccent }]}>Got it</Text>
+            </PressScale>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // In the middle of the screen, with a margin all round on a phone.
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 18 },
+  sheet: {
+    width: '100%',
+    maxWidth: Math.min(CONTENT_WIDTH, 480),
+    backgroundColor: COLORS.card,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    padding: 18,
+  },
+  label: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 1.5, marginBottom: 4 },
+  title: { fontSize: 22, fontWeight: '700', color: COLORS.text },
+  goal: { fontSize: 14, color: COLORS.text, lineHeight: 20, marginTop: 6, marginBottom: 14 },
+  rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
+  icon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  ruleText: { flex: 1 },
+  ruleTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text },
+  ruleBody: { fontSize: 13, color: COLORS.textMuted, lineHeight: 18, marginTop: 1 },
+  done: { alignItems: 'center', justifyContent: 'center', paddingVertical: 13, borderRadius: 999, marginTop: 6 },
+  doneText: { fontSize: 15, fontWeight: '700' },
+});

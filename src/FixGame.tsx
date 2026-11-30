@@ -27,6 +27,7 @@ import { mark } from './feedback';
 import { fixStars, keeps, recordFix, recordGiveUp, recordPeek, useFixScore } from './fix';
 import { Appear, Aurora, Confetti, Pop, PressScale, PulseRings, Reveal, SplitText } from './flair';
 import { GameSwitch } from './GameSwitch';
+import { HowToPlay } from './HowToPlay';
 import { useMic } from './mic';
 import { isMilestone } from './quiz';
 import { keyOf } from './saved';
@@ -244,8 +245,11 @@ export function FixGame() {
       <Aurora accent={theme.accent} second={theme.second} />
       <KeyboardAvoidingView style={styles.container} behavior="padding">
         <View style={styles.header}>
-          <SplitText text="Fix the trade" by="letter" style={styles.title} stagger={30} />
-          <Text style={styles.subtitle}>This trade breaks the rules. Change it until it is legal.</Text>
+          <View style={styles.headerText}>
+            <SplitText text="Fix the trade" by="letter" style={styles.title} stagger={30} />
+            <Text style={styles.subtitle}>This trade breaks the rules. Change it until it is legal.</Text>
+          </View>
+          <HowToPlay game="fix" />
         </View>
         <GameSwitch />
         <FixScoreboard />
@@ -596,7 +600,9 @@ export function FixGame() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
-  header: { paddingTop: 18, paddingBottom: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 18, paddingBottom: 14 },
+  // Takes the room the button leaves, so it is never pushed off a narrow screen.
+  headerText: { flex: 1, minWidth: 0 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
+import { clearTallies, tally } from './days';
 
 /** The score in the guessing game at one level. Stored on the device only. */
 export interface QuizScore {
@@ -71,6 +72,7 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
     streak,
     best: Math.max(score.best, streak),
   });
+  tally(correct ? 'right' : 'wrong');
   return streak;
 }
 
@@ -82,7 +84,10 @@ export const recordFight = (level: LevelId, won: boolean) =>
     losses: scores[level].losses + (won ? 0 : 1),
   });
 
-export const resetQuiz = () => changed(blank());
+export const resetQuiz = () => {
+  changed(blank());
+  clearTallies(['right', 'wrong']);
+};
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

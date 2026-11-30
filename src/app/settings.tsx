@@ -287,7 +287,7 @@ export default function SettingsScreen() {
                 style={styles.reset}
                 onPress={() => setCalendar(true)}
                 accessibilityRole="button"
-                accessibilityLabel="See past daily challenges"
+                accessibilityLabel="Open the calendar"
               >
                 <Text style={styles.resetText}>Calendar</Text>
               </TouchableOpacity>

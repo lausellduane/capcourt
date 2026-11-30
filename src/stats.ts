@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { TradeProposal } from './api';
+import { clearTallies, tally } from './days';
 import { keyOf } from './saved';
 
 /** The user's running score. Stored on the device only. */
@@ -51,10 +52,14 @@ export function recordTrade(proposal: TradeProposal, valid: boolean): boolean {
     best: Math.max(stats.best, streak),
     recent: [key, ...stats.recent].slice(0, REMEMBERED),
   });
+  tally(valid ? 'legal' : 'illegal');
   return true;
 }
 
-export const resetStats = () => changed(EMPTY);
+export const resetStats = () => {
+  changed(EMPTY);
+  clearTallies(['legal', 'illegal']);
+};
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

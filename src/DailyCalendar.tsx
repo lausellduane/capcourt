@@ -1,13 +1,14 @@
 /**
- * The daily challenges by month: which days were solved, tried or missed,
- * and, for any day tapped, what the challenge was and how it went.
+ * The calendar: by month, which days the daily challenge was solved, tried
+ * or missed and which days the games were played, and, for any day tapped,
+ * what the challenge was and how every game went.
  */
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, Flame, Star, Trophy, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X } from 'lucide-react-native';
 import { starsFor, today, useDaily } from './daily';
 import type { DayRecord } from './daily';
+import { playedAny, useDays } from './days';
 import { useTheme } from './favorite';
 import { COLORS, CONTENT_WIDTH } from './theme';
 
@@ -33,8 +34,8 @@ function Stars({ count, size = 14 }: { count: number; size?: number }) {
 
 export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const daily = useDaily();
+  const tallies = useDays();
   const now = today();
   const [nowYear, nowMonth] = now.split('-').map(Number);
 
@@ -65,6 +66,28 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
   const solvedInMonth = inMonth.filter(([, record]) => record.solvedIn !== null).length;
 
   const record = daily.history[picked];
+  const games = tallies[picked];
+  // What the other games came to that day, a line for each one played.
+  const count = (n: number, one: string, many = one) => `${n} ${n === 1 ? one : many}`;
+  const gameLines = !games
+    ? []
+    : [
+        games.legal + games.illegal > 0 && {
+          Icon: Mic,
+          name: 'Your trades',
+          text: `${count(games.legal, 'legal')}, ${count(games.illegal, 'not legal')}`,
+        },
+        games.right + games.wrong > 0 && {
+          Icon: Gavel,
+          name: 'Guess the verdict',
+          text: `${count(games.right, 'right')}, ${count(games.wrong, 'wrong')}`,
+        },
+        games.fixed + games.gaveUp > 0 && {
+          Icon: Wrench,
+          name: 'Fix the trade',
+          text: `${count(games.fixed, 'fixed')}, ${count(games.gaveUp, 'given up')}`,
+        },
+      ].filter((line) => line !== false);
   const status = statusOf(record);
   const [py, pm, pd] = picked.split('-').map(Number);
   const pickedLabel = new Date(py, pm - 1, pd).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -73,9 +96,9 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close the calendar">
         {/* Taps on the sheet itself don't close it. */}
-        <Pressable style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]} onPress={() => {}}>
+        <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.top}>
-            <Text style={styles.title}>Daily challenges</Text>
+            <Text style={styles.title}>Calendar</Text>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
               <X size={22} color={COLORS.textMuted} />
             </TouchableOpacity>
@@ -132,6 +155,7 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
               if (day === null) return <View key={i} style={styles.cell} />;
               const date = dateOf(month.year, month.month, day);
               const dayStatus = statusOf(daily.history[date]);
+              const played = playedAny(tallies[date]);
               const isToday = date === now;
               const future = date > now;
               const chosen = date === picked;
@@ -150,14 +174,20 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
                     accessibilityRole="button"
                     accessibilityState={{ selected: chosen }}
                     accessibilityLabel={`${first.toLocaleDateString('en-US', { month: 'long' })} ${day}: ${
-                      future ? 'not yet' : dayStatus === 'solved' ? 'solved' : dayStatus === 'tried' ? 'tried, not solved' : 'not played'
-                    }`}
+                      future
+                        ? 'not yet'
+                        : dayStatus === 'solved'
+                          ? 'daily challenge solved'
+                          : dayStatus === 'tried'
+                            ? 'daily challenge tried, not solved'
+                            : 'daily challenge not played'
+                    }${played ? ', games played' : ''}`}
                   >
                     <Text
                       style={[
                         styles.dayNumber,
                         dayStatus === 'solved' && { color: theme.accent },
-                        (future || dayStatus === 'none') && !isToday && styles.dayNumberDim,
+                        (future || dayStatus === 'none') && !isToday && !played && styles.dayNumberDim,
                       ]}
                     >
                       {day}
@@ -170,6 +200,7 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
                       </View>
                     )}
                     {dayStatus === 'tried' && <View style={[styles.pip, styles.pipTried]} />}
+                    {played && <View style={styles.playedDot} />}
                   </TouchableOpacity>
                 </View>
               );
@@ -184,6 +215,10 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
             <View style={styles.legendItem}>
               <View style={[styles.legendSwatch, styles.dayTried]} />
               <Text style={styles.legendText}>Tried</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendDot} />
+              <Text style={styles.legendText}>Games played</Text>
             </View>
           </View>
 
@@ -217,6 +252,13 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
                 {picked === now ? "Today's challenge hasn't loaded." : 'No challenge played that day.'}
               </Text>
             )}
+            {gameLines.map(({ Icon, name, text }) => (
+              <View key={name} style={styles.game}>
+                <Icon size={13} color={COLORS.textMuted} />
+                <Text style={styles.gameName}>{name}</Text>
+                <Text style={styles.gameText}>{text}</Text>
+              </View>
+            ))}
           </View>
         </Pressable>
       </Pressable>
@@ -225,17 +267,17 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
+  // In the middle of the screen, with a margin all round on a phone.
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 18 },
   sheet: {
     width: '100%',
-    maxWidth: CONTENT_WIDTH,
+    maxWidth: Math.min(CONTENT_WIDTH, 480),
     backgroundColor: COLORS.card,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     paddingHorizontal: 18,
-    paddingTop: 16,
+    paddingVertical: 16,
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: COLORS.text },
@@ -282,7 +324,13 @@ const styles = StyleSheet.create({
   pip: { width: 4, height: 4, borderRadius: 2, backgroundColor: GOLD },
   pipTried: { backgroundColor: '#a16207', marginTop: 2 },
 
-  legend: { flexDirection: 'row', gap: 16, marginTop: 8 },
+  // In the corner, clear of the star dots under the number.
+  playedDot: { position: 'absolute', top: 4, right: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.text },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 8 },
+  legendDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.text, marginHorizontal: 3 },
+  game: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gameName: { fontSize: 13, fontWeight: '700', color: COLORS.text },
+  gameText: { flex: 1, fontSize: 13, color: COLORS.textMuted, textAlign: 'right', fontVariant: ['tabular-nums'] },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 12, height: 12, borderRadius: 4, borderWidth: 1 },
   legendText: { fontSize: 11, color: COLORS.textMuted },

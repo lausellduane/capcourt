@@ -100,7 +100,7 @@ export function DailyBanner({ compact }: Props) {
         style={styles.calendar}
         onPress={() => setCalendar(true)}
         accessibilityRole="button"
-        accessibilityLabel="See past daily challenges"
+        accessibilityLabel="Open the calendar"
         hitSlop={4}
       >
         <CalendarRange size={17} color={COLORS.text} />

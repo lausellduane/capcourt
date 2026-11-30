@@ -17,6 +17,7 @@ import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { FixGame } from '../FixGame';
 import { GameSwitch } from '../GameSwitch';
+import { HowToPlay } from '../HowToPlay';
 import { mark } from '../feedback';
 import { Appear, Aurora, Confetti, Ember, Flash, Pop, PressScale, Reveal, SplitText } from '../flair';
 import { isMilestone, recordFight, recordGuess, recordHint, useQuizScore } from '../quiz';
@@ -176,8 +177,11 @@ function GuessGame() {
       <Aurora accent={fierce ? HOT : theme.accent} second={fierce ? GOLD : theme.second} />
       <View style={styles.container}>
         <View style={styles.header}>
-          <SplitText text="Guess the verdict" by="letter" style={styles.title} stagger={30} />
-          <Text style={styles.subtitle}>Would the league allow this trade? Make the call.</Text>
+          <View style={styles.headerText}>
+            <SplitText text="Guess the verdict" by="letter" style={styles.title} stagger={30} />
+            <Text style={styles.subtitle}>Would the league allow this trade? Make the call.</Text>
+          </View>
+          <HowToPlay game="guess" />
         </View>
         <GameSwitch />
 
@@ -446,7 +450,9 @@ function GuessGame() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
-  header: { paddingTop: 18, paddingBottom: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 18, paddingBottom: 14 },
+  // Takes the room the button leaves, so it is never pushed off a narrow screen.
+  headerText: { flex: 1, minWidth: 0 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 
