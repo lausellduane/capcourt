@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Trash2, XCircle } from 'lucide-react-native';
 import { openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
-import { COLORS } from '../theme';
+import { Appear, Aurora, PressScale, SplitText } from '../flair';
+import { COLORS, CONTENT_WIDTH } from '../theme';
 
 const savedOn = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -21,9 +22,10 @@ export default function SavedTradesScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <Aurora />
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Saved trades</Text>
+          <SplitText text="Saved trades" by="letter" style={styles.title} stagger={30} />
           <Text style={styles.subtitle}>Kept on this device. Open one to check it again.</Text>
         </View>
 
@@ -35,8 +37,8 @@ export default function SavedTradesScreen() {
             </View>
           )}
 
-          {trades.map((saved) => (
-            <View key={saved.id} style={styles.card}>
+          {trades.map((saved, i) => (
+            <Appear key={saved.id} style={styles.card} delay={Math.min(i, 6) * 70}>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardLabel}>SAVED {savedOn(saved.savedAt).toUpperCase()}</Text>
                 <View style={[styles.pill, saved.valid ? styles.pillValid : styles.pillInvalid]}>
@@ -62,14 +64,14 @@ export default function SavedTradesScreen() {
               ))}
 
               <View style={styles.actions}>
-                <TouchableOpacity
+                <PressScale
                   style={styles.openButton}
                   onPress={() => open(saved)}
                   accessibilityRole="button"
                   accessibilityLabel="Open this trade"
                 >
                   <Text style={styles.openText}>Open</Text>
-                </TouchableOpacity>
+                </PressScale>
                 <TouchableOpacity
                   style={styles.removeButton}
                   onPress={() => removeTrade(saved.id)}
@@ -80,7 +82,7 @@ export default function SavedTradesScreen() {
                   <Text style={styles.removeText}>Remove</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </Appear>
           ))}
         </ScrollView>
       </View>
@@ -90,7 +92,8 @@ export default function SavedTradesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  container: { flex: 1, paddingHorizontal: 18 },
+  // Centred column on wide screens; full width on a phone.
+  container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
   header: { paddingTop: 8, paddingBottom: 12 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },

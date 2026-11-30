@@ -11,3 +11,6 @@ export const COLORS = {
   warning: '#f59e0b',
   recording: '#ff2d55',
 };
+
+/** The widest the content column gets on a large screen. */
+export const CONTENT_WIDTH = 720;

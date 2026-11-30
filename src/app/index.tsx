@@ -27,7 +27,8 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
-import { COLORS } from '../theme';
+import { Appear, Aurora, Pop, PressScale, PulseRings, SplitText } from '../flair';
+import { COLORS, CONTENT_WIDTH } from '../theme';
 
 interface Turn {
   id: number;
@@ -271,6 +272,7 @@ export default function TradeMicScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <Aurora />
       <KeyboardAvoidingView
         style={styles.container}
         // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
@@ -280,7 +282,7 @@ export default function TradeMicScreen() {
         <View style={styles.header}>
           <View>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>TradeMic</Text>
+              <SplitText text="TradeMic" by="letter" style={styles.title} />
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>NBA</Text>
               </View>
@@ -315,18 +317,18 @@ export default function TradeMicScreen() {
         >
           {turns.length === 0 && !evaluation && (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Tap the mic and say a trade</Text>
-              {EXAMPLES.map((example) => (
-                <Text key={example} style={styles.emptyExample}>
-                  {example}
-                </Text>
+              <SplitText text="Tap the mic and say a trade" style={styles.emptyTitle} delay={350} center />
+              {EXAMPLES.map((example, i) => (
+                <Appear key={example} delay={900 + i * 140}>
+                  <Text style={styles.emptyExample}>{example}</Text>
+                </Appear>
               ))}
             </View>
           )}
 
           {/* CONVERSATION */}
           {turns.map((turn) => (
-            <View key={turn.id}>
+            <Appear key={turn.id}>
               {turn.you && turn.reusable ? (
                 <TouchableOpacity
                   style={styles.youBubble}
@@ -345,15 +347,16 @@ export default function TradeMicScreen() {
               <View style={[styles.replyBubble, toneStyles[turn.tone]]}>
                 <Text style={styles.replyText}>{turn.reply}</Text>
               </View>
-            </View>
+            </Appear>
           ))}
 
           {/* CURRENT TRADE */}
           {evaluation && result && (
-            <View style={styles.card}>
+            <Appear style={styles.card}>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardLabel}>CURRENT TRADE</Text>
                 <View style={styles.cardHeaderRight}>
+                  <Pop trigger={evaluation}>
                   <View style={[styles.pill, result.valid ? styles.pillValid : styles.pillInvalid]}>
                     {result.valid ? (
                       <CheckCircle2 size={14} color="#fff" />
@@ -362,6 +365,7 @@ export default function TradeMicScreen() {
                     )}
                     <Text style={styles.pillText}>{result.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
                   </View>
+                  </Pop>
                   <TouchableOpacity
                     style={styles.saveButton}
                     onPress={toggleSaved}
@@ -431,19 +435,19 @@ export default function TradeMicScreen() {
                 <View style={styles.section}>
                   <Text style={[styles.sectionTitle, { color: COLORS.heat }]}>TAP A FIX TO APPLY IT</Text>
                   {evaluation.suggestions.map((suggestion, i) => (
-                    <TouchableOpacity
+                    <PressScale
                       key={i}
                       style={styles.suggestion}
                       onPress={() => applySuggestion(suggestion)}
                       disabled={busy}
-                      activeOpacity={0.8}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.suggestionText}>{suggestion.description}</Text>
-                    </TouchableOpacity>
+                    </PressScale>
                   ))}
                 </View>
               )}
-            </View>
+            </Appear>
           )}
 
           {busy && (
@@ -477,6 +481,12 @@ export default function TradeMicScreen() {
               onSubmitEditing={sendTyped}
               editable={!busy}
             />
+            <PulseRings
+              size={56}
+              color={listening ? COLORS.recording : COLORS.heat}
+              strong={listening}
+              off={busy || Boolean(typed.trim())}
+            >
             {typed.trim() ? (
               <TouchableOpacity
                 style={styles.roundButton}
@@ -504,6 +514,7 @@ export default function TradeMicScreen() {
                 <Mic size={24} color="#fff" />
               </TouchableOpacity>
             )}
+            </PulseRings>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -513,7 +524,8 @@ export default function TradeMicScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  container: { flex: 1, paddingHorizontal: 18 },
+  // Centred column on wide screens; full width on a phone.
+  container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
 
   header: {
     flexDirection: 'row',
