@@ -27,6 +27,7 @@ import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
+import { CapPicture } from '../CapPicture';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
@@ -438,6 +439,8 @@ export default function TradeMicScreen() {
                   ))}
                 </View>
               )}
+
+              <CapPicture result={result} trade={evaluation.trade} />
 
               {result.unchecked.length > 0 && (
                 <View style={styles.section}>

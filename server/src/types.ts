@@ -149,19 +149,34 @@ export interface TeamSummary {
   teamId: TeamId;
   outgoingSalary: number;
   incomingSalary: number;
+  /** Payroll as counted against the cap and the tax, before and after. */
+  preTradeTeamSalary: number;
+  postTradeTeamSalary: number;
+  /** Payroll as counted against the aprons, which can differ (incentives, cap holds). */
   preTradeApronSalary: number;
   postTradeApronSalary: number;
   /** How the incoming salary was made to fit. */
   method: SalaryMethod;
+  /** Hard cap the team was already under before this trade. */
+  hardCap?: HardCapLevel;
   /** Hard cap this trade would newly impose on the team. */
   hardCapTriggered?: HardCapLevel;
   postRosterCount?: number;
+}
+
+/** The season's payroll lines, for placing a team's payroll against them. */
+export interface CapLines {
+  salaryCap: number;
+  luxuryTax: number;
+  firstApron: number;
+  secondApron: number;
 }
 
 export interface ValidationResult {
   valid: boolean;
   issues: Issue[];
   teams: TeamSummary[];
+  lines: CapLines;
   /** Rules that could not be checked because the data was missing. */
   unchecked: string[];
 }

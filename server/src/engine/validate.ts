@@ -336,6 +336,12 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
     valid: !issues.some((i) => i.severity === 'violation'),
     issues,
     teams,
+    lines: {
+      salaryCap: season.salaryCap,
+      luxuryTax: season.luxuryTax,
+      firstApron: season.firstApron,
+      secondApron: season.secondApron,
+    },
     unchecked,
   };
 }

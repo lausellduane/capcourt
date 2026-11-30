@@ -109,9 +109,12 @@ export function checkSalary(input: SalaryCheckInput): { summary: TeamSummary; is
     teamId: team.id,
     outgoingSalary,
     incomingSalary,
+    preTradeTeamSalary: team.teamSalary,
+    postTradeTeamSalary: postCap,
     preTradeApronSalary: preApron,
     postTradeApronSalary: postApron,
     method: 'none',
+    hardCap: team.hardCap,
   };
 
   const capLevel = (level: HardCapLevel) =>

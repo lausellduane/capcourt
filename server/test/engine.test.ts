@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { capView } from '../src/capView.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS, expandedLimit } from '../src/seasons.ts';
 import type { League, Player, TeamState, TradeProposal, TradeTransfer } from '../src/types.ts';
@@ -214,4 +215,32 @@ test('bad input is reported, not thrown', () => {
 
   const unknownTeam = validateTrade(trade(send('A', 'ZZZ', 'a1')), l);
   assert.deepEqual(unknownTeam.issues.map((i) => i.code), ['UNKNOWN_TEAM']);
+});
+
+test('the cap picture places each team against the lines after the trade', () => {
+  const l = league(
+    // Counts $4M more toward the aprons than toward the cap and tax.
+    team('C', 195, [player('c1', 20)], { apronSalary: 199 * M, rosterCount: 15 }),
+    team('B', 150, [player('b1', 28)]),
+  );
+  const result = validateTrade(trade(send('C', 'B', 'c1'), send('B', 'C', 'b1')), l);
+  assert.equal(result.valid, true);
+  assert.equal(result.lines.luxuryTax, SEASONS['2026-27'].luxuryTax);
+
+  const c = capView(result.teams.find((t) => t.teamId === 'C')!, result.lines);
+  assert.equal(c.before, 195 * M);
+  assert.equal(c.after, 203 * M);
+  assert.equal(c.zone, 'tax');
+  assert.equal(c.zoneBefore, 'over');
+  assert.equal(c.standing, '$2.6M into the tax, $2.0M below the first apron');
+  assert.deepEqual(c.hardCap, { level: 'first', room: 2_015_000, isNew: true });
+  assert.equal(c.players, 15);
+  // The apron mark sits where this team's payroll would reach it.
+  assert.equal(c.marks.first - c.after, 2_015_000);
+
+  const b = capView(result.teams.find((t) => t.teamId === 'B')!, result.lines);
+  assert.equal(b.zone, 'room');
+  assert.equal(b.zoneBefore, undefined);
+  assert.equal(b.standing, '$23.0M of cap room');
+  assert.equal(b.hardCap, undefined);
 });
