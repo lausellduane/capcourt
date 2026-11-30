@@ -130,6 +130,7 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
         originalTeam: t.asset.originalTeam,
       };
       const last = season.firstTradableDraft + 6;
+      let committed = false;
       if (pick.year < season.firstTradableDraft || pick.year > last) {
         violation({
           code: 'PICK_OUT_OF_RANGE',
@@ -155,16 +156,39 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
             teamId: t.from,
             message: `${possessive(from.name)} ${pickName(pick)} is frozen as a second-apron penalty and can't be traded.`,
           });
+        } else if (owned.claim === 'owed' || owned.claim === 'gone') {
+          committed = true;
+          violation({
+            code: 'PICK_COMMITTED',
+            teamId: t.from,
+            data: { year: pick.year, round: pick.round },
+            message: `${possessive(from.name)} ${pickName(pick)} is already promised elsewhere, so it can't be traded. ${owned.protection ?? ''}`.trim(),
+          });
+        } else if (owned.claim) {
+          issues.push({
+            code: 'PICK_CONDITIONAL',
+            severity: 'warning',
+            teamId: t.from,
+            message:
+              owned.claim === 'maybe'
+                ? `${possessive(from.name)} ${pickName(pick)} may never arrive, and ${league.teams[t.to].name} would take it on the same terms. ${owned.protection ?? ''}`.trim()
+                : `${possessive(from.name)} ${pickName(pick)} comes with conditions that pass to ${league.teams[t.to].name}. ${owned.protection ?? ''}`.trim(),
+          });
         } else if (owned.conditional) {
           unchecked.push(
-            owned.protection
-              ? `${possessive(from.name)} ${pickName(pick)} is conditional. ${owned.protection} I don't check whether the trade fits those terms.`
-              : `${possessive(from.name)} claim to the ${pickName(pick)} comes with protections or swap rights, which I don't check.`,
+            `${possessive(from.name)} claim to the ${pickName(pick)} comes with protections or swap rights, which I don't check.`,
           );
         }
+        if (owned) {
+          pick.conditional = owned.conditional;
+          pick.claim = owned.claim;
+        }
       }
-      out.outPicks.push(pick);
-      inn.inPicks.push(pick);
+      // A pick that can't be traded doesn't go on to the other checks.
+      if (!committed) {
+        out.outPicks.push(pick);
+        inn.inPicks.push(pick);
+      }
     } else {
       if (!(t.asset.amount > 0)) {
         violation({
@@ -245,30 +269,34 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
       } else {
         const start = season.firstTradableDraft;
         const end = start + 6;
-        // Firsts the team is sure to have, and firsts it might have once
-        // protections and swaps play out.
-        const count = (year: number, withConditional: boolean) =>
-          team.picks!.filter(
-            (p) => p.round === 1 && p.year === year && (withConditional || !p.conditional),
-          ).length -
-          firstsOut.filter((p) => p.year === year).length +
-          side.inPicks.filter((p) => p.round === 1 && p.year === year).length;
+        // A first counts only if the team is sure to have it: its own with no
+        // strings, or one that a swap can change but not remove. A pick that
+        // might be owed elsewhere, or might never arrive, is treated as absent,
+        // which is how the rule is applied.
+        const sure = (p: DraftPick) => p.round === 1 && (!p.conditional || p.claim === 'sure');
+        // Conditional firsts with no recorded terms can't be judged either way.
+        const unknown = (p: DraftPick) => p.round === 1 && Boolean(p.conditional) && !p.claim;
+        const after = (year: number) => [
+          ...team.picks!.filter((p) => p.year === year && !firstsOut.some((o) => samePick(o, p))),
+          ...side.inPicks.filter((p) => p.year === year),
+        ];
         const flagged = new Set<number>();
         for (const { year } of firstsOut) {
           for (const a of [year - 1, year]) {
             if (a < start || a + 1 > end || flagged.has(a)) continue;
-            if (count(a, false) > 0 || count(a + 1, false) > 0) continue;
+            const both = [...after(a), ...after(a + 1)];
+            if (both.some(sure)) continue;
             flagged.add(a);
-            if (count(a, true) <= 0 && count(a + 1, true) <= 0) {
-              violation({
-                code: 'STEPIEN_RULE',
-                teamId,
-                message: `${team.name} would have no first-round pick in both ${a} and ${a + 1}; teams can't be without a first in consecutive future drafts.`,
-              });
-            } else {
+            if (both.some(unknown)) {
               unchecked.push(
                 `Stepien rule for ${team.name}: whether it keeps a first in ${a} or ${a + 1} depends on protected or swapped picks.`,
               );
+            } else {
+              violation({
+                code: 'STEPIEN_RULE',
+                teamId,
+                message: `${team.name} would have no first-round pick it is sure to keep in either ${a} or ${a + 1}; teams can't be without a first in consecutive future drafts.`,
+              });
             }
           }
         }

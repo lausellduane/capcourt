@@ -98,23 +98,61 @@ test('the Stepien rule uses the current picks', async () => {
   assert.equal(validated(await say('Bulls send a 2028 first to the Pistons for a 2030 second')).result.valid, true);
 });
 
-test('frozen picks cannot be traded, and conditional ones are flagged as not checked', async () => {
+test('pick protections are enforced', async () => {
   const frozen = validated(await say('Celtics send a 2032 first to the Bulls for a 2033 second'));
   assert.match(frozen.reply, /Boston Celtics' 2032 first-round pick .BOS. is frozen/);
 
-  const conditional = validated(await say('Warriors send a 2030 first to the Bulls for a 2033 second'));
-  assert.equal(conditional.result.valid, true);
-  // The warning says what the pick actually depends on.
+  // Owed to another team if it lands in a range: it can't be traded again.
+  const owed = validated(await say('Warriors send a 2030 first to the Bulls for a 2033 second'));
+  assert.deepEqual(codes(owed), ['PICK_COMMITTED']);
   assert.match(
-    conditional.result.unchecked.join(' '),
-    /Golden State Warriors' 2030 first-round pick \(GSW\) is conditional\. Golden State keeps it at 1-20; at 21-30 it goes to Memphis\./,
+    owed.reply,
+    /Golden State Warriors' 2030 first-round pick \(GSW\) is already promised elsewhere, so it can't be traded\. Golden State keeps it at 1-20; at 21-30 it goes to Memphis\./,
   );
-  // Every conditional first carries its terms; seconds keep the general warning.
+  // The fix offered is another first the team is free to send: not 2029 or 2031, which must stay beside the owed 2030.
+  assert.match(owed.suggestions[0].description, /Golden State Warriors sends its 2028 first-round pick instead of the 2030 one/);
+  assert.ok(owed.suggestions.every((s) => s.result.valid));
+
+  // Promised away entirely through a pool: the same.
+  assert.deepEqual(codes(await say('Spurs send a 2027 first to the Bulls for a 2033 second')), ['PICK_COMMITTED']);
+
+  // Subject to a swap, but the team will have a first either way: tradable, and the terms go with it.
+  const swap = validated(await say('Rockets send a 2027 first to the Bulls for a 2033 second'));
+  assert.equal(swap.result.valid, true);
+  assert.match(swap.reply, /comes with conditions that pass to Chicago Bulls\. Houston can swap it for Brooklyn's pick\./);
+
+  // Another team's protected pick: tradable, though it may never arrive.
+  const incoming = validated(await say('Hornets send the Heat 2027 first to the Bulls for a 2033 second'));
+  assert.equal(incoming.result.valid, true);
+  assert.match(incoming.reply, /may never arrive/);
+
+  // Miami may owe its 2027 or 2028 first, so neither counts: it can't also trade 2029.
+  const stepien = validated(await say('Heat send a 2029 first to the Bulls for a 2033 second'));
+  assert.deepEqual(codes(stepien), ['STEPIEN_RULE']);
+  assert.match(stepien.reply, /no first-round pick it is sure to keep in either 2028 or 2029/);
+  // A first that a swap can change but not remove does count: Houston can trade 2028 around its 2027 swap.
+  assert.equal(validated(await say('Rockets send a 2028 first to the Bulls for a 2033 second')).result.valid, true);
+
+  // Every conditional pick, first or second round, is classified and has its terms.
   for (const team of Object.values(currentLeague.teams)) {
     for (const pick of team.picks ?? []) {
-      if (pick.round === 1 && pick.conditional) assert.ok(pick.protection, `${team.id} ${pick.year} ${pick.originalTeam}`);
+      if (pick.conditional) {
+        assert.ok(pick.claim && pick.protection, `${team.id} ${pick.year} round ${pick.round} ${pick.originalTeam}`);
+      }
     }
   }
+
+  // Second-round picks follow the same rules. Miami's 2029 second is promised into a pool...
+  const second = validated(await say('Heat send a 2029 second to the Bulls for a 2033 second'));
+  assert.deepEqual(codes(second), ['PICK_COMMITTED']);
+  assert.match(second.reply, /Miami Heat's 2029 second-round pick \(MIA\) is already promised elsewhere/);
+  assert.match(second.reply, /Charlotte takes the better one and Oklahoma City the other/);
+  // ...its 2027 second survives a pool, so it can go, with the terms attached...
+  const pooled = validated(await say('Heat send a 2027 second to the Bulls for a 2033 second'));
+  assert.equal(pooled.result.valid, true);
+  assert.match(pooled.reply, /comes with conditions that pass to Chicago Bulls/);
+  // ...and nothing is left unchecked.
+  assert.deepEqual([...second.result.unchecked, ...pooled.result.unchecked], []);
 });
 
 test('all 30 teams are there, and players are found on the team they play for now', async () => {

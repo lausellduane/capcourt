@@ -29,6 +29,13 @@ export interface DraftPick {
   round: 1 | 2;
   /** Team whose draft position the pick is. */
   originalTeam: TeamId;
+  /**
+   * How firm a conditional first-round pick is. `owed` and `gone`: the team's
+   * own pick, already promised elsewhere, so it can't be traded. `sure`: the
+   * team will have a first that year, though which one depends on a swap.
+   * `maybe`: another team's pick that arrives only if conditions are met.
+   */
+  claim?: 'owed' | 'gone' | 'sure' | 'maybe';
   /** In plain words, what a conditional pick depends on: who keeps or gets it, and when. */
   protection?: string;
   /** The team's claim depends on protections, a swap, or another pick conveying. */
@@ -111,6 +118,8 @@ export type IssueCode =
   | 'CASH_LIMIT'
   | 'PICK_NOT_OWNED'
   | 'PICK_FROZEN'
+  | 'PICK_COMMITTED'
+  | 'PICK_CONDITIONAL'
   | 'PICK_OUT_OF_RANGE'
   | 'STEPIEN_RULE'
   | 'ROSTER_OVER'

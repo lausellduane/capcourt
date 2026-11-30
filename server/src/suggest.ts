@@ -73,6 +73,46 @@ function movesFor(proposal: TradeProposal, result: ValidationResult, league: Lea
     }
   }
 
+  // A pick that is already promised elsewhere: send another of the team's picks from the same round.
+  for (const issue of result.issues) {
+    if (issue.code !== 'PICK_COMMITTED' || !issue.teamId || !issue.data) continue;
+    const { year, round } = issue.data;
+    const team = league.teams[issue.teamId];
+    const index = proposal.transfers.findIndex(
+      (t) => t.from === team.id && t.asset.kind === 'pick' && t.asset.year === year && t.asset.round === round,
+    );
+    if (index < 0) continue;
+    const word = round === 1 ? 'first' : 'second';
+    for (const pick of team.picks ?? []) {
+      if (pick.round !== round || pick.frozen || pick.claim === 'owed' || pick.claim === 'gone') continue;
+      const taken = proposal.transfers.some(
+        (t) =>
+          t.asset.kind === 'pick' &&
+          t.asset.year === pick.year &&
+          t.asset.round === pick.round &&
+          t.asset.originalTeam === pick.originalTeam,
+      );
+      if (taken) continue;
+      const which =
+        pick.originalTeam === team.id
+          ? `its ${pick.year} ${word}-round pick`
+          : `the ${pick.year} ${word}-round pick it holds from ${league.teams[pick.originalTeam]?.name ?? pick.originalTeam}`;
+      moves.push({
+        description: `${team.name} sends ${which} instead of the ${year} one.`,
+        proposal: {
+          ...proposal,
+          transfers: proposal.transfers.map((t, i) =>
+            i === index
+              ? { ...t, asset: { kind: 'pick', year: pick.year, round: pick.round, originalTeam: pick.originalTeam } }
+              : t,
+          ),
+        },
+        // Nearest year first; a pick with strings attached ranks after a clean one.
+        size: Math.abs(pick.year - year) * 1e6 + (pick.conditional ? 5e5 : 0),
+      });
+    }
+  }
+
   // A team with a salary or roster-size problem: add one more player, or take back one fewer.
   const troubled = new Set<TeamId>();
   for (const issue of result.issues) {
