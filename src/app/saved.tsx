@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AccentScroll } from '../AccentScroll';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, GalleryHorizontal, List, Share2, Trash2 } from 'lucide-react-native';
@@ -70,7 +71,7 @@ export default function SavedTradesScreen() {
           </View>
         ) : (
 
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: dockRoom + 12 }]}>
+        <AccentScroll style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: dockRoom + 12 }]}>
           {trades.length === 0 && (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No saved trades yet</Text>
@@ -134,7 +135,7 @@ export default function SavedTradesScreen() {
               </View>
             </Appear>
           ))}
-        </ScrollView>
+        </AccentScroll>
         )}
       </View>
       <ShareSheet trade={sharing} theme={theme} onClose={() => setSharing(null)} />

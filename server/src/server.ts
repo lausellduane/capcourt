@@ -5,7 +5,9 @@ import { currentLeague } from './data/current-2026-27.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
+import { levelOf } from './levels.ts';
 import { createRuleExtractor } from './parse/rules.ts';
+import { quizHints, quizTrade } from './quiz.ts';
 import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
@@ -130,6 +132,21 @@ const server = createServer(async (req, res) => {
       return send(res, 200, turn);
     } catch (e) {
       if (e instanceof ExtractionError) return send(res, 422, { error: e.message });
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // A made-up trade for the guessing game, with its verdict; the app shows the
+  // trade first and the verdict only after the guess.
+  // /api/quiz?level=rookie|pro|allstar|hof sets how hard it is.
+  if (req.method === 'GET' && (req.url === '/api/quiz' || req.url?.startsWith('/api/quiz?'))) {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const level = levelOf(new URL(req.url, 'http://localhost').searchParams.get('level'));
+      const question = evaluate(quizTrade(currentLeague, today, Math.random, level.id), currentLeague);
+      const hints = quizHints(question.result, currentLeague).slice(0, level.hints);
+      return send(res, 200, { ...question, level: level.id, hints });
+    } catch (e) {
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
     }
   }

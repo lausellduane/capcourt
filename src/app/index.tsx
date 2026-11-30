@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AccentScroll } from '../AccentScroll';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowRight,
@@ -31,6 +32,9 @@ import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
 import { Appear, Aurora, Pop, PressScale, PulseRings, SplitText } from '../flair';
+import { Scoreboard } from '../Scoreboard';
+import { setSetting, useSettings } from '../settings';
+import { recordTrade } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 import { say, stopSpeaking } from '../voice';
 
@@ -56,7 +60,7 @@ export default function TradeMicScreen() {
   const [heard, setHeard] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const { muted } = useSettings();
 
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
@@ -94,6 +98,8 @@ export default function TradeMicScreen() {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
       if (result.status === 'validated') {
         setEvaluation(result);
+        // Only a trade the user proposed scores: not a tapped fix, nor a saved trade opened again.
+        if (reusable) recordTrade(result.proposal, result.result.valid);
         respond(you, result.reply, result.result.valid ? 'valid' : 'invalid', reusable);
       } else {
         respond(you, result.reply, 'question', reusable);
@@ -266,7 +272,7 @@ export default function TradeMicScreen() {
 
   const toggleMute = () => {
     if (!muted) stopSpeaking();
-    setMuted(!muted);
+    setSetting('muted', !muted);
   };
 
   const sendTyped = () => {
@@ -310,7 +316,7 @@ export default function TradeMicScreen() {
             <TouchableOpacity
               style={styles.iconButton}
               onPress={toggleMute}
-              accessibilityLabel={muted ? 'Turn voice replies on' : 'Turn voice replies off'}
+              accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}
             >
               {muted ? (
                 <VolumeX size={20} color={COLORS.textMuted} />
@@ -326,7 +332,9 @@ export default function TradeMicScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <Scoreboard />
+
+        <AccentScroll
           ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
@@ -478,7 +486,7 @@ export default function TradeMicScreen() {
               <Text style={styles.busyText}>Checking the CBA…</Text>
             </View>
           )}
-        </ScrollView>
+        </AccentScroll>
 
         {/* CONTROLS */}
         <View style={styles.dock}>

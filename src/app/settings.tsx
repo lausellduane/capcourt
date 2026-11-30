@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { AccentScroll } from '../AccentScroll';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronDown, ChevronRight, ChevronUp, Play } from 'lucide-react-native';
 import { DOCK_SPACE } from '../Dock';
+import { LEVELS } from '../../server/src/levels';
 import { openTeamPicker, useTheme } from '../favorite';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
+import { resetQuiz, useQuizScores } from '../quiz';
+import { resetStats, useStats } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 import { VOICE_KINDS, VOICE_TONES, currentVoice, say, voicesOf } from '../voice';
 
@@ -45,6 +49,10 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
 export default function SettingsScreen() {
   const theme = useTheme();
   const settings = useSettings();
+  const stats = useStats();
+  // The guessing game keeps a score for each level.
+  const quizScores = useQuizScores();
+  const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const available = voicesOf(settings.voice);
@@ -67,7 +75,7 @@ export default function SettingsScreen() {
           <Text style={styles.subtitle}>Kept on this device.</Text>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: dockRoom + 12 }}>
+        <AccentScroll contentContainerStyle={{ paddingBottom: dockRoom + 12 }}>
           <Text style={styles.group}>VOICE</Text>
           <View style={styles.card}>
             <View style={styles.block}>
@@ -117,6 +125,22 @@ export default function SettingsScreen() {
               <Text style={styles.label}>Tone</Text>
               <Choice label="Tone" options={VOICE_TONES} value={settings.tone} onChange={(v) => choose('tone', v)} />
             </View>
+            <View style={[styles.row, styles.divided]}>
+              <View style={styles.rowText}>
+                <Text style={styles.label} nativeID="sound-on">
+                  Sound
+                </Text>
+                <Text style={styles.hint}>Spoken replies and the game's sound effects.</Text>
+              </View>
+              <Switch
+                value={!settings.muted}
+                onValueChange={(on) => setSetting('muted', !on)}
+                trackColor={{ false: COLORS.cardBorder, true: theme.accentDark }}
+                thumbColor={!settings.muted ? theme.accent : COLORS.textMuted}
+                accessibilityLabel="Sound"
+                aria-labelledby="sound-on"
+              />
+            </View>
             <TouchableOpacity
               style={[styles.row, styles.divided]}
               onPress={() => void say(SAMPLE)}
@@ -153,6 +177,73 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          <Text style={styles.group}>SCORE</Text>
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>
+                  {stats.legal} legal, {stats.illegal} not legal
+                </Text>
+                <Text style={styles.hint}>
+                  Streak {stats.streak} · best {stats.best}. Each new trade you propose counts once; tapped fixes and
+                  reopened saved trades don't.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetStats}
+                disabled={stats.legal + stats.illegal === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the score"
+              >
+                <Text style={[styles.resetText, stats.legal + stats.illegal === 0 && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Guess the verdict</Text>
+                <Text style={styles.hint}>Each level keeps its own score.</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetQuiz}
+                disabled={!quizPlayed}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the guessing game score for every level"
+              >
+                <Text style={[styles.resetText, !quizPlayed && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
+            {LEVELS.map((level) => {
+              const score = quizScores[level.id];
+              const played = score.right + score.wrong;
+              return (
+                <View key={level.id} style={[styles.levelRow, styles.divided]}>
+                  <View style={styles.levelHead}>
+                    <Text style={styles.levelName}>{level.name}</Text>
+                    <Text style={styles.levelTally}>
+                      {played === 0
+                        ? 'Not played yet'
+                        : `${score.right} right, ${score.wrong} wrong · ${Math.round((score.right / played) * 100)}%`}
+                    </Text>
+                  </View>
+                  {played > 0 && (
+                    <Text style={styles.hint}>
+                      Streak {score.streak} · best {score.best}
+                      {level.hints > 0
+                        ? ` · ${score.hints} ${score.hints === 1 ? 'hint' : 'hints'} used, ${score.unaided} right without one`
+                        : ''}
+                      {level.id === 'hof' ? ` · fights: ${score.wins} won, ${score.losses} lost` : ''}
+                    </Text>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+
           <Text style={styles.group}>LOOK</Text>
           <View style={styles.card}>
             <TouchableOpacity style={styles.row} onPress={openTeamPicker} accessibilityRole="button">
@@ -163,7 +254,7 @@ export default function SettingsScreen() {
               <ChevronRight size={20} color={COLORS.textMuted} />
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </AccentScroll>
       </View>
     </SafeAreaView>
   );
@@ -204,6 +295,12 @@ const styles = StyleSheet.create({
   voiceName: { fontSize: 15, fontWeight: '600', color: COLORS.text },
   voiceDetail: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
   note: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17, marginTop: -4, marginBottom: 12, paddingHorizontal: 4 },
+  reset: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: COLORS.cardBorder },
+  resetText: { fontSize: 14, fontWeight: '600', color: COLORS.text },
+  levelRow: { paddingHorizontal: 16, paddingVertical: 11 },
+  levelHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
+  levelName: { fontSize: 14, fontWeight: '700', color: COLORS.text },
+  levelTally: { fontSize: 13, color: COLORS.textMuted, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
   rowText: { flex: 1, minWidth: 0 },
   label: { fontSize: 15, fontWeight: '600', color: COLORS.text },
   hint: { fontSize: 13, color: COLORS.textMuted, lineHeight: 18, marginTop: 3 },

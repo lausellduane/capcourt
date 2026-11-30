@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AccentScroll } from './AccentScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, X } from 'lucide-react-native';
 import { chooseTeam, closeTeamPicker, themeFor, useTeamPicker } from './favorite';
@@ -35,7 +36,7 @@ export function TeamPicker() {
           )}
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.grid}>
+        <AccentScroll style={styles.scroll} contentContainerStyle={styles.grid}>
           {TEAMS.map((team, i) => {
             const selected = team.id === teamId;
             return (
@@ -58,7 +59,7 @@ export function TeamPicker() {
               </Appear>
             );
           })}
-        </ScrollView>
+        </AccentScroll>
 
         <TouchableOpacity
           style={styles.skip}

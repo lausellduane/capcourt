@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { DEFAULT_LEVEL } from '../server/src/levels';
+import type { LevelId } from '../server/src/levels';
 
 /** The user's choices on the Settings page. Stored on the device only. */
 export interface Settings {
@@ -11,10 +13,14 @@ export interface Settings {
   voiceId: string | null;
   /** How the voice speaks: slower and lower, as it comes, or quicker and brighter. */
   tone: 'calm' | 'natural' | 'upbeat';
+  /** Voice replies and game sounds are off. */
+  muted: boolean;
+  /** How hard the guessing game is. */
+  level: LevelId;
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';
-const DEFAULTS: Settings = { capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural' };
+const DEFAULTS: Settings = { capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, level: DEFAULT_LEVEL };
 
 let settings = DEFAULTS;
 const listeners = new Set<() => void>();

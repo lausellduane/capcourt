@@ -3,7 +3,7 @@
  * built on Reanimated so they run the same on the phone and on the web.
  * Reanimated follows the system "reduce motion" setting by default.
  */
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { PressableProps, StyleProp, TextStyle, ViewStyle } from 'react-native';
 import Animated, {
@@ -14,6 +14,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -159,6 +160,174 @@ export function Pop({ children, trigger }: { children: React.ReactNode; trigger?
   }, [scale, trigger]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return <Animated.View style={animated}>{children}</Animated.View>;
+}
+
+// ---- Confetti: a burst of coloured pieces, thrown each time `trigger` changes ----
+
+interface Piece {
+  color: string;
+  /** Where it is thrown: sideways, and how high before it falls. */
+  dx: number;
+  up: number;
+  spin: number;
+  size: number;
+  delay: number;
+}
+
+function ConfettiPiece({ piece, trigger }: { piece: Piece; trigger: number }) {
+  const progress = useSharedValue(1);
+  useEffect(() => {
+    progress.value = 0;
+    progress.value = withDelay(piece.delay, withTiming(1, { duration: 1300, easing: Easing.out(Easing.quad) }));
+  }, [piece, progress, trigger]);
+  const animated = useAnimatedStyle(() => {
+    const t = progress.value;
+    return {
+      // Gone before it starts and once it has landed.
+      opacity: t === 0 || t === 1 ? 0 : interpolate(t, [0, 0.7, 1], [1, 1, 0]),
+      transform: [
+        { translateX: piece.dx * t },
+        // Up, then down past where it started: a thrown arc.
+        { translateY: -piece.up * 4 * t * (1 - t) + 150 * t * t },
+        { rotate: `${piece.spin * t}deg` },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      style={[
+        { position: 'absolute', width: piece.size, height: piece.size * 0.55, borderRadius: 2, backgroundColor: piece.color },
+        animated,
+      ]}
+    />
+  );
+}
+
+interface ConfettiProps {
+  /** Throws a burst each time this changes; nothing is thrown while it is 0. */
+  trigger: number;
+  colors: string[];
+  /** How many pieces; more for a bigger moment. */
+  count?: number;
+}
+
+const CONFETTI_ORIGIN = { position: 'absolute', left: '50%', top: 0, width: 0, height: 0, zIndex: 10 } as const;
+
+/** Sits at the top middle of whatever holds it and throws its pieces from there. Touches pass through. */
+export function Confetti({ trigger, colors, count = 28 }: ConfettiProps) {
+  // A fresh spread for each burst.
+  const pieces = useMemo<Piece[]>(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        color: colors[i % colors.length],
+        dx: (Math.random() - 0.5) * 360,
+        up: 60 + Math.random() * 110,
+        spin: (Math.random() - 0.5) * 900,
+        size: 7 + Math.random() * 6,
+        delay: Math.random() * 90,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trigger, count],
+  );
+  if (trigger === 0) return null;
+  return (
+    <View style={CONFETTI_ORIGIN} pointerEvents="none">
+      {pieces.map((piece, i) => (
+        <ConfettiPiece key={i} piece={piece} trigger={trigger} />
+      ))}
+    </View>
+  );
+}
+
+// ---- Reveal: a card that flips round to show its other face, and shakes its head at a wrong answer ----
+
+interface RevealProps {
+  children: React.ReactNode;
+  /** Flips the card each time this changes; nothing happens while it is 0. */
+  flip: number;
+  /** Shakes the card, after the flip, each time this changes. */
+  shake: number;
+  /** How hard it shakes, 1 (a nudge) to 4 (a jolt that also twists the card). */
+  strength?: 1 | 2 | 3 | 4;
+  style?: StyleProp<ViewStyle>;
+}
+
+const FLIP_MS = 340;
+/** For each strength: how far it swings, how many times, how fast, and how much it twists. */
+const SHAKES = {
+  1: { reach: 4, swings: 3, ms: 70, twist: 0 },
+  2: { reach: 9, swings: 5, ms: 55, twist: 0 },
+  3: { reach: 15, swings: 7, ms: 48, twist: 1.5 },
+  4: { reach: 24, swings: 11, ms: 40, twist: 3.5 },
+} as const;
+
+export function Reveal({ children, flip, shake, strength = 2, style }: RevealProps) {
+  const turn = useSharedValue(0);
+  // -1 to 1: how far through a swing the card is, to one side or the other.
+  const sway = useSharedValue(0);
+  const { reach, swings, ms, twist } = SHAKES[strength];
+  // The new face is already drawn, so only the second half of the turn is shown: edge-on, then round to face.
+  useEffect(() => {
+    if (flip === 0) return;
+    turn.value = 90;
+    turn.value = withTiming(0, { duration: FLIP_MS, easing: Easing.out(Easing.cubic) });
+  }, [flip, turn]);
+  useEffect(() => {
+    if (shake === 0) return;
+    // Side to side, each swing a little smaller than the last, coming to rest in the middle.
+    const steps = Array.from({ length: swings }, (_, i) =>
+      withTiming((i % 2 === 0 ? -1 : 1) * (1 - i / swings), { duration: ms }),
+    );
+    sway.value = withDelay(FLIP_MS - 40, withSequence(...steps, withTiming(0, { duration: ms })));
+  }, [ms, shake, sway, swings]);
+  const animated = useAnimatedStyle(() => ({
+    transform: [
+      { perspective: 900 },
+      { rotateY: `${turn.value}deg` },
+      { translateX: sway.value * reach },
+      { rotateZ: `${sway.value * twist}deg` },
+    ],
+  }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}
+
+// ---- Ember: a glowing edge that breathes, for something that should look dangerous ----
+
+export function Ember({ color, radius = 16 }: { color: string; radius?: number }) {
+  const glow = useSharedValue(0.35);
+  useEffect(() => {
+    glow.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, true);
+    return () => cancelAnimation(glow);
+  }, [glow]);
+  const animated = useAnimatedStyle(() => ({ opacity: glow.value }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { borderRadius: radius, borderWidth: 1.5, borderColor: color, boxShadow: `0 0 22px ${color}` },
+        animated,
+      ]}
+    />
+  );
+}
+
+// ---- Flash: a wash of colour that fades at once, replayed whenever `trigger` changes ----
+
+export function Flash({ trigger, color, radius = 16 }: { trigger: number; color: string; radius?: number }) {
+  const wash = useSharedValue(0);
+  useEffect(() => {
+    if (trigger === 0) return;
+    wash.value = 0.45;
+    wash.value = withDelay(FLIP_MS - 60, withTiming(0, { duration: 520 }));
+  }, [trigger, wash]);
+  const animated = useAnimatedStyle(() => ({ opacity: wash.value }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: color }, animated]}
+    />
+  );
 }
 
 // ---- PulseRings: rings that spread out from behind a button ----

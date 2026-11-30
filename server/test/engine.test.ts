@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { capView } from '../src/capView.ts';
 import { validateTrade } from '../src/engine/validate.ts';
+import { whyItWorks } from '../src/explain.ts';
 import { EFFECTS } from '../src/effects.ts';
 import { VOICES, voicesOf } from '../src/voices.ts';
 import { SEASONS, expandedLimit } from '../src/seasons.ts';
@@ -281,4 +282,40 @@ test('each robot effect returns sound of a sensible length and volume', () => {
     // It is not the voice passed straight through.
     assert.ok(out.length !== voice.length || out.some((s, i) => Math.abs(s - voice[i]) > 0.05), `${id} did nothing`);
   }
+});
+
+test('a legal trade is explained by the rule each team used', () => {
+  // C is over the cap and below the first apron: it may take back more than it sends.
+  const l = league(
+    team('C', 190, [player('c1', 20)]),
+    team('B', 150, [player('b1', 28)]),
+  );
+  const result = validateTrade(trade(send('C', 'B', 'c1'), send('B', 'C', 'b1')), l);
+  const [c, b] = whyItWorks(result, l);
+  assert.match(c, /sends \$20\.0M and takes back \$28\.0M, more than it sends/);
+  assert.match(c, /what it sends plus \$9\.1M: here, up to \$29\.1M/);
+  assert.match(c, /hard-caps them at the first apron[^.]*; they finish \$11\.0M below it/);
+  assert.match(b, /finishes at or under the salary cap/);
+
+  // Already hard-capped there: nothing new is imposed, and the reason says so.
+  const capped = league(
+    team('C', 190, [player('c1', 20)], { hardCap: 'first' }),
+    team('B', 150, [player('b1', 28)]),
+  );
+  const again = whyItWorks(validateTrade(trade(send('C', 'B', 'c1'), send('B', 'C', 'b1')), capped), capped);
+  assert.match(again[0], /already hard-capped at the first apron and finish \$11\.0M below it/);
+
+  // A plain swap, and combining salaries above the first apron.
+  const big = league(
+    team('D', 215, [player('d1', 12), player('d2', 10)]),
+    team('E', 190, [player('e1', 20)]),
+  );
+  const [d, e] = whyItWorks(validateTrade(trade(send('D', 'E', 'd1', 'd2'), send('E', 'D', 'e1')), big), big);
+  assert.match(d, /add its outgoing salaries together/);
+  assert.match(d, /hard-caps them at the second apron/);
+  assert.match(e, /takes back \$22\.0M/);
+
+  // Nothing to explain when the trade isn't legal.
+  const bad = league(team('F', 215, [player('f1', 10)]), team('G', 190, [player('g1', 30)]));
+  assert.deepEqual(whyItWorks(validateTrade(trade(send('F', 'G', 'f1'), send('G', 'F', 'g1')), bad), bad), []);
 });

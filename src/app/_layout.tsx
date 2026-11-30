@@ -1,9 +1,10 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
-import { Bookmark, Mic, Settings } from 'lucide-react-native';
+import { Bookmark, Gamepad2, Mic, Settings } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SCROLL_AREA_ID, WEB_SCROLLBAR } from '../AccentScroll';
 import { Dock } from '../Dock';
 import { TeamPicker } from '../TeamPicker';
 import { useTeamPicker, useTheme } from '../favorite';
@@ -22,7 +23,9 @@ function useScrollbarStyle(accent: string) {
       @supports not selector(::-webkit-scrollbar) {
         * { scrollbar-width: thin; scrollbar-color: ${accent} transparent; }
       }
-      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      /* On the page's main lists, room for the bar is kept even when nothing scrolls, so content doesn't shift sideways. */
+      [data-testid="${SCROLL_AREA_ID}"] { scrollbar-gutter: stable; }
+      ::-webkit-scrollbar { width: ${WEB_SCROLLBAR}px; height: ${WEB_SCROLLBAR}px; }
       ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
       ::-webkit-scrollbar-thumb {
         background: color-mix(in srgb, ${accent} 70%, transparent);
@@ -67,6 +70,10 @@ export default function RootLayout() {
         <Tabs.Screen
           name="index"
           options={{ title: 'Trade', tabBarIcon: ({ color, size }) => <Mic color={color} size={size} /> }}
+        />
+        <Tabs.Screen
+          name="play"
+          options={{ title: 'Play', tabBarIcon: ({ color, size }) => <Gamepad2 color={color} size={size} /> }}
         />
         <Tabs.Screen
           name="saved"

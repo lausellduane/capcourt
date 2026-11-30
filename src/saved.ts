@@ -45,7 +45,7 @@ void AsyncStorage.getItem(STORAGE_KEY)
   .catch(() => {});
 
 /** The same trade whatever order its parts were said in. */
-const keyOf = (proposal: TradeProposal) =>
+export const keyOf = (proposal: TradeProposal) =>
   proposal.transfers
     .map((t) => `${t.from}>${t.to}:${JSON.stringify(t.asset)}`)
     .sort()

@@ -89,3 +89,29 @@ export function capView(team: TeamSummary, lines: CapLines): CapView {
     },
   };
 }
+
+/** Where a team stands before the trade: what a player of the guessing game is shown. */
+export interface CapBefore {
+  teamId: string;
+  payroll: number;
+  zone: Zone;
+  standing: string;
+  /** The hard cap the team is already under, and the room below it. */
+  hardCap?: { level: HardCapLevel; room: number };
+  players?: number;
+}
+
+export function capBefore(team: TeamSummary, lines: CapLines): CapBefore {
+  const zone = zoneOf(team.preTradeTeamSalary, team.preTradeApronSalary, lines);
+  return {
+    teamId: team.teamId,
+    payroll: team.preTradeTeamSalary,
+    zone,
+    standing: standing(zone, team.preTradeTeamSalary, team.preTradeApronSalary, lines),
+    hardCap: team.hardCap && {
+      level: team.hardCap,
+      room: (team.hardCap === 'first' ? lines.firstApron : lines.secondApron) - team.preTradeApronSalary,
+    },
+    players: team.preRosterCount,
+  };
+}

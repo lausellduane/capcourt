@@ -1,5 +1,6 @@
 import { money } from '../engine/salary.ts';
 import { validateTrade } from '../engine/validate.ts';
+import { whyItWorks } from '../explain.ts';
 import { suggestFixes } from '../suggest.ts';
 import type { Suggestion } from '../suggest.ts';
 import type { League, TeamId, TradeProposal, ValidationResult } from '../types.ts';
@@ -25,6 +26,8 @@ export interface Evaluation {
   trade: TradeLeg[];
   result: ValidationResult;
   suggestions: Suggestion[];
+  /** For a legal trade, the rule that let each team do its part. Empty otherwise. */
+  why: string[];
 }
 
 export type TurnResult =
@@ -100,6 +103,7 @@ export function evaluate(proposal: TradeProposal, league: League): Evaluation {
     trade: describeTrade(proposal, league),
     result,
     suggestions,
+    why: whyItWorks(result, league),
   };
 }
 

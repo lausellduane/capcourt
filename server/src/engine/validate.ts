@@ -313,6 +313,7 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
     } else {
       const post = team.rosterCount + rosterDelta;
       const limit = proposal.offseason ? 21 : 15;
+      summary.preRosterCount = team.rosterCount;
       summary.postRosterCount = post;
       if (post > limit) {
         violation({

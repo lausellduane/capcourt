@@ -161,6 +161,8 @@ export interface TeamSummary {
   hardCap?: HardCapLevel;
   /** Hard cap this trade would newly impose on the team. */
   hardCapTriggered?: HardCapLevel;
+  /** Standard-contract players before and after, when the roster count is known. */
+  preRosterCount?: number;
   postRosterCount?: number;
 }
 

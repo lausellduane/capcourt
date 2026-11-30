@@ -30,6 +30,8 @@ export interface Evaluation {
   trade: TradeLeg[];
   result: ValidationResult;
   suggestions: Suggestion[];
+  /** For a legal trade, the rule that let each team do its part. Missing from an older server. */
+  why?: string[];
 }
 
 /** An unanswered "who did you mean?"; sent back with the next thing the user says. */
@@ -43,14 +45,16 @@ export type TurnResult =
   | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion }
   | Evaluation;
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    // Without a body it is a plain GET.
+    res = await fetch(
+      `${API_URL}${path}`,
+      body === undefined
+        ? undefined
+        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    );
   } catch {
     throw new Error(`Can't reach the TradeMic server at ${API_URL}. Is it running?`);
   }
@@ -81,3 +85,6 @@ export const talk = (text: string, currentProposal?: TradeProposal, pending?: Pe
 /** Validates an exact trade, e.g. one of the suggested fixes. */
 export const validate = (proposal: TradeProposal) =>
   post<Evaluation>('/api/trades/validate', { proposal });
+
+/** A made-up trade for the guessing game, with the verdict the app holds back until the guess. */
+export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`/api/quiz?level=${level}`);

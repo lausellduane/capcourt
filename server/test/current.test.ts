@@ -5,6 +5,8 @@ import type { Extractor } from '../src/parse/claude.ts';
 import { handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
+import { quizHints, quizTrade } from '../src/quiz.ts';
+import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
 import type { TradeProposal } from '../src/types.ts';
 
@@ -510,4 +512,85 @@ test('an answer that just leaves the misheard player out is not accepted', async
   assert.equal(turn.status, 'clarify');
   assert.match(turn.reply, /couldn't find a player called "lego"/);
   assert.deepEqual(outcomes, ['no better']);
+});
+
+test('quiz trades are fair to guess and legal about half the time', () => {
+  // The same "random" numbers every run.
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  let legal = 0;
+  const seen = new Set<string>();
+  const firstHints = { legal: new Set<string>(), illegal: new Set<string>() };
+  for (let i = 0; i < 60; i++) {
+    const proposal = quizTrade(currentLeague, '2026-11-30', random);
+    const result = validateTrade(proposal, currentLeague);
+    if (result.valid) legal++;
+    seen.add(JSON.stringify(proposal.transfers));
+
+    // Two teams, each sending players and nothing else.
+    const teams = new Set(proposal.transfers.flatMap((t) => [t.from, t.to]));
+    assert.equal(teams.size, 2);
+    assert.ok(proposal.transfers.every((t) => t.asset.kind === 'player'));
+    assert.ok(proposal.transfers.length >= 2 && proposal.transfers.length <= 4);
+
+    // Never for a reason the game doesn't show: a veto, or a date a player can't be moved before.
+    const hidden = result.issues.filter((issue) =>
+      ['NO_TRADE_CLAUSE', 'NOT_YET_TRADABLE', 'AGGREGATION_RESTRICTED', 'UNKNOWN_PLAYER'].includes(issue.code),
+    );
+    assert.deepEqual(hidden, []);
+
+    // Two hints, and the first never says how it turns out.
+    const hints = quizHints(result, currentLeague);
+    assert.equal(hints.length, 2);
+    assert.ok(hints.every((hint) => hint.length > 20 && !/undefined|NaN/.test(hint)), hints.join(' | '));
+    // Nor because of a trade exception, which the game doesn't show either.
+    assert.ok(!result.teams.some((team) => team.method === 'exceptions'));
+  }
+  // The opening hint is checked over many more trades, so every kind turns up.
+  for (let i = 0; i < 400; i++) {
+    const result = validateTrade(quizTrade(currentLeague, '2026-11-30', random), currentLeague);
+    firstHints[result.valid ? 'legal' : 'illegal'].add(quizHints(result, currentLeague)[0]);
+  }
+  // Every opening hint used for a legal trade is also used for an illegal one: it can't be read as a tell.
+  for (const hint of firstHints.legal) assert.ok(firstHints.illegal.has(hint), `only legal trades get: ${hint}`);
+  assert.ok(legal >= 20 && legal <= 40, `${legal} of 60 were legal`);
+  assert.ok(seen.size > 50, 'the trades repeat too much');
+});
+
+test('each quiz level makes trades of its own shape, legal about half the time', () => {
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const shapes = {
+    rookie: { teams: 2, most: 1 },
+    pro: { teams: 2, most: 2 },
+    allstar: { teams: 2, most: 3 },
+    hof: { teams: 3, most: 2 },
+  } as const;
+  for (const [level, shape] of Object.entries(shapes) as [keyof typeof shapes, (typeof shapes)[keyof typeof shapes]][]) {
+    let legal = 0;
+    for (let i = 0; i < 40; i++) {
+      const proposal = quizTrade(currentLeague, '2026-11-30', random, level);
+      const result = validateTrade(proposal, currentLeague);
+      if (result.valid) legal++;
+
+      assert.equal(new Set(proposal.transfers.flatMap((t) => [t.from, t.to])).size, shape.teams, level);
+      // No team sends more players to another than the level allows.
+      const sent = new Map<string, number>();
+      for (const t of proposal.transfers) sent.set(`${t.from}>${t.to}`, (sent.get(`${t.from}>${t.to}`) ?? 0) + 1);
+      assert.ok(Math.max(...sent.values()) <= shape.most, `${level} sent ${Math.max(...sent.values())}`);
+      // Every team both sends and receives.
+      assert.ok(!result.issues.some((issue) => issue.code === 'EMPTY_SIDE'), level);
+      // Above Pro, the answer never comes down to counting the roster.
+      if (level === 'allstar' || level === 'hof') {
+        assert.ok(!result.issues.some((issue) => issue.code === 'ROSTER_OVER'), `${level} decided by roster size`);
+      }
+    }
+    assert.ok(legal >= 12 && legal <= 28, `${level}: ${legal} of 40 were legal`);
+  }
 });
