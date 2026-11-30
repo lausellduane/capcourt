@@ -1,0 +1,124 @@
+# Keeps server/src/data/current-2026-27.ts fresh: once a day it re-downloads the
+# salary and contract pages, rebuilds the data file and, if something real
+# changed, opens (or updates) one pull request on the `data-refresh` branch.
+#
+# It refreshes only what `npm run update-league` can download. Draft picks,
+# pick terms, hard caps and apron salaries are kept by hand; see the notes at
+# the top of server/scripts/picks-2026-27.txt and update-league.mjs.
+name: Refresh league data
+
+on:
+  schedule:
+    # Every day at 11:17 UTC, early morning in the US.
+    - cron: '17 11 * * *'
+  # Also runnable by hand from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-league
+  cancel-in-progress: false
+
+env:
+  DATA_FILE: src/data/current-2026-27.ts
+  BRANCH: data-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+
+      # Fails the run (and so publishes nothing) if a page can't be downloaded
+      # or the hand-kept pick files don't line up.
+      - name: Download and rebuild
+        run: |
+          set -o pipefail
+          npm run --silent update-league | grep -v '^downloaded ' | tee "$RUNNER_TEMP/rebuild.txt"
+
+      # The one test that must pass: 30 teams, sane totals, nothing came back empty.
+      - name: Sanity check
+        run: node --test --test-name-pattern="internally consistent" test/current.test.ts
+
+      # The file changes a little every day by itself: the date in its header,
+      # and the trade bonus estimates, which shrink as the season goes on.
+      # That alone isn't worth a pull request, except once a week.
+      - name: Look for a real change
+        id: change
+        run: |
+          normalize() { sed -E '/^\/\/ GENERATED/d; s/, tradeBonus: [0-9_]+//'; }
+          if git diff --quiet -- "$DATA_FILE"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No change at all." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif diff -q <(git show "HEAD:server/$DATA_FILE" | normalize) <(normalize < "$DATA_FILE") > /dev/null \
+               && [ "$(date -u +%u)" != "1" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Only the date and trade bonus estimates moved; those are published on Mondays." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Many tests name specific players and teams, so a real trade can make
+      # them fail. That is reported in the pull request, not treated as a
+      # broken refresh.
+      - name: Full tests
+        id: tests
+        if: steps.change.outputs.changed == 'true'
+        continue-on-error: true
+        run: npm test
+
+      - name: Open or update the pull request
+        if: steps.change.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          today="$(date -u +%F)"
+          {
+            echo "Automatic refresh of the league data on $today."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/rebuild.txt"
+            echo '```'
+            echo
+            echo "Changed lines: $(git diff --numstat -- "$DATA_FILE" | cut -f1)"
+            echo
+            if [ "$TESTS" = "success" ]; then
+              echo "All tests pass."
+            else
+              echo "**Some tests fail with this data.** Several tests name specific players and teams, so a real trade can break them; check the run's log before merging."
+            fi
+            echo
+            echo "Not refreshed here: draft picks, pick terms, hard caps and apron salaries, which are kept by hand."
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add "$DATA_FILE"
+          git commit -m "Refresh league data ($today)"
+          git push --force origin "$BRANCH"
+
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --title "Refresh league data ($today)" --body-file "$RUNNER_TEMP/body.md"
+          elif ! gh pr create --base "$BASE" --head "$BRANCH" \
+                 --title "Refresh league data ($today)" --body-file "$RUNNER_TEMP/body.md"; then
+            echo "::warning::The data is on the $BRANCH branch, but the pull request could not be opened. Turn on 'Allow GitHub Actions to create and approve pull requests' under Settings > Actions > General, or open it by hand."
+          fi
