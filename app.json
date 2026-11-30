@@ -30,7 +30,8 @@
           "microphonePermission": "Allow TradeMic to access your microphone to record NBA trade proposals."
         }
       ],
-      "expo-speech-recognition"
+      "expo-speech-recognition",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

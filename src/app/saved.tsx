@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, GalleryHorizontal, List, Trash2 } from 'lucide-react-native';
+import { ArrowRight, GalleryHorizontal, List, Share2, Trash2 } from 'lucide-react-native';
 import { openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
 import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { Appear, Aurora, PressScale, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
+import { ShareSheet } from '../ShareSheet';
 import { TradeCarousel } from '../TradeCards';
 
 const savedOn = (iso: string) =>
@@ -21,6 +22,7 @@ export default function SavedTradesScreen() {
   const insets = useSafeAreaInsets();
   // Cards to flick through, or a plain list when there are many to scan.
   const [view, setView] = useState<'cards' | 'list'>('cards');
+  const [sharing, setSharing] = useState<SavedTrade | null>(null);
   const dockRoom = DOCK_SPACE + Math.max(insets.bottom, 10);
 
   const open = (trade: SavedTrade) => {
@@ -55,7 +57,7 @@ export default function SavedTradesScreen() {
 
         {view === 'cards' && trades.length > 0 ? (
           <View style={{ flex: 1, paddingBottom: dockRoom }}>
-            <TradeCarousel trades={trades} theme={theme} onOpen={open} onRemove={(t) => removeTrade(t.id)} />
+            <TradeCarousel trades={trades} theme={theme} onOpen={open} onRemove={(t) => removeTrade(t.id)} onShare={setSharing} />
           </View>
         ) : (
 
@@ -100,6 +102,15 @@ export default function SavedTradesScreen() {
                 </PressScale>
                 <TouchableOpacity
                   style={styles.removeButton}
+                  onPress={() => setSharing(saved)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Share this trade"
+                >
+                  <Share2 size={16} color={COLORS.textMuted} />
+                  <Text style={styles.removeText}>Share</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.removeButton}
                   onPress={() => removeTrade(saved.id)}
                   accessibilityRole="button"
                   accessibilityLabel="Remove this saved trade"
@@ -113,6 +124,7 @@ export default function SavedTradesScreen() {
         </ScrollView>
         )}
       </View>
+      <ShareSheet trade={sharing} theme={theme} onClose={() => setSharing(null)} />
     </SafeAreaView>
   );
 }
