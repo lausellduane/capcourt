@@ -382,19 +382,22 @@ export default function TradeMicScreen() {
                     <Text style={styles.pillText}>{result.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
                   </View>
                   </Pop>
-                  <TouchableOpacity
-                    style={styles.saveButton}
-                    onPress={toggleSaved}
-                    accessibilityRole="button"
-                    accessibilityLabel={savedCopy ? 'Remove from saved trades' : 'Save this trade'}
-                    hitSlop={8}
-                  >
-                    <Bookmark
-                      size={20}
-                      color={savedCopy ? theme.accent : COLORS.textMuted}
-                      fill={savedCopy ? theme.accent : 'none'}
-                    />
-                  </TouchableOpacity>
+                  {/* Only a legal trade can be saved; one saved earlier can still be removed. */}
+                  {(result.valid || savedCopy) && (
+                    <TouchableOpacity
+                      style={styles.saveButton}
+                      onPress={toggleSaved}
+                      accessibilityRole="button"
+                      accessibilityLabel={savedCopy ? 'Remove from saved trades' : 'Save this trade'}
+                      hitSlop={8}
+                    >
+                      <Bookmark
+                        size={20}
+                        color={savedCopy ? theme.accent : COLORS.textMuted}
+                        fill={savedCopy ? theme.accent : 'none'}
+                      />
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
 

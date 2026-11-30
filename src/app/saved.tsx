@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, CheckCircle2, Trash2, XCircle } from 'lucide-react-native';
+import { ArrowRight, GalleryHorizontal, List, Trash2 } from 'lucide-react-native';
 import { openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
 import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { Appear, Aurora, PressScale, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
+import { TradeCarousel } from '../TradeCards';
 
 const savedOn = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -18,6 +19,9 @@ export default function SavedTradesScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // Cards to flick through, or a plain list when there are many to scan.
+  const [view, setView] = useState<'cards' | 'list'>('cards');
+  const dockRoom = DOCK_SPACE + Math.max(insets.bottom, 10);
 
   const open = (trade: SavedTrade) => {
     openSaved(trade);
@@ -29,11 +33,33 @@ export default function SavedTradesScreen() {
       <Aurora accent={theme.accent} second={theme.second} />
       <View style={styles.container}>
         <View style={styles.header}>
-          <SplitText text="Saved trades" by="letter" style={styles.title} stagger={30} />
-          <Text style={styles.subtitle}>Kept on this device. Open one to check it again.</Text>
+          <View style={styles.headerText}>
+            <SplitText text="Saved trades" by="letter" style={styles.title} stagger={30} />
+            <Text style={styles.subtitle}>Kept on this device. Open one to check it again.</Text>
+          </View>
+          {trades.length > 0 && (
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setView(view === 'cards' ? 'list' : 'cards')}
+              accessibilityRole="button"
+              accessibilityLabel={view === 'cards' ? 'Show as a list' : 'Show as cards'}
+            >
+              {view === 'cards' ? (
+                <List size={20} color={COLORS.text} />
+              ) : (
+                <GalleryHorizontal size={20} color={COLORS.text} />
+              )}
+            </TouchableOpacity>
+          )}
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: DOCK_SPACE + Math.max(insets.bottom, 10) + 12 }]}>
+        {view === 'cards' && trades.length > 0 ? (
+          <View style={{ flex: 1, paddingBottom: dockRoom }}>
+            <TradeCarousel trades={trades} theme={theme} onOpen={open} onRemove={(t) => removeTrade(t.id)} />
+          </View>
+        ) : (
+
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: dockRoom + 12 }]}>
           {trades.length === 0 && (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No saved trades yet</Text>
@@ -45,10 +71,6 @@ export default function SavedTradesScreen() {
             <Appear key={saved.id} style={styles.card} delay={Math.min(i, 6) * 70}>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardLabel}>SAVED {savedOn(saved.savedAt).toUpperCase()}</Text>
-                <View style={[styles.pill, saved.valid ? styles.pillValid : styles.pillInvalid]}>
-                  {saved.valid ? <CheckCircle2 size={14} color="#fff" /> : <XCircle size={14} color="#fff" />}
-                  <Text style={styles.pillText}>{saved.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
-                </View>
               </View>
 
               {saved.trade.map((leg) => (
@@ -89,6 +111,7 @@ export default function SavedTradesScreen() {
             </Appear>
           ))}
         </ScrollView>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -98,7 +121,19 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   // Centred column on wide screens; full width on a phone.
   container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
-  header: { paddingTop: 18, paddingBottom: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingTop: 18, paddingBottom: 14 },
+  headerText: { flex: 1, minWidth: 0 },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 12,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 
@@ -119,18 +154,6 @@ const styles = StyleSheet.create({
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   cardLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 1.5 },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  pillValid: { backgroundColor: '#052e16', borderColor: '#166534' },
-  pillInvalid: { backgroundColor: '#3f1f1f', borderColor: '#7f2a2a' },
-  pillText: { fontSize: 11, fontWeight: '700', color: '#fff', letterSpacing: 0.5 },
 
   leg: { marginBottom: 12 },
   legHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 },

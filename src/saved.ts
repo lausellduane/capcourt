@@ -10,7 +10,7 @@ export interface SavedTrade {
   proposal: TradeProposal;
   /** The trade as it was shown when saved. */
   trade: TradeLeg[];
-  /** The verdict when saved; opening the trade checks it again. */
+  /** Always true for new saves: only legal trades are saved. Opening one checks it again. */
   valid: boolean;
 }
 
@@ -48,9 +48,10 @@ export const findSaved = (proposal: TradeProposal, list: SavedTrade[] = trades) 
   return list.find((t) => keyOf(t.proposal) === key);
 };
 
-/** Saves the trade, newest first. Saving the same trade twice keeps one copy. */
+/** Saves a legal trade, newest first. Saving the same trade twice keeps one copy. */
 export function saveTrade(evaluation: Evaluation): void {
-  if (findSaved(evaluation.proposal)) return;
+  // Only trades that pass the check are worth keeping.
+  if (!evaluation.result.valid || findSaved(evaluation.proposal)) return;
   const now = new Date();
   changed([
     {
