@@ -119,14 +119,31 @@ function nameIn(answer: string, league: League): string {
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** One turn of the conversation: utterance in, validated trade and spoken reply out. */
+/** A second, costlier way to understand a sentence, used only when the first is stuck. */
+export interface Escalation {
+  extract: Extractor;
+  /** Told each time it is used, and how it went, for logging. */
+  onResult?: (outcome: 'solved' | 'narrowed' | 'no better' | 'failed', error?: unknown) => void;
+}
+
+/**
+ * One turn of the conversation: utterance in, validated trade and spoken reply out.
+ *
+ * `extract` understands the sentence. If it ends the turn on a question and an
+ * `escalation` is given, that is tried once on the same sentence; its answer is
+ * used only if it gets further. Anything it costs is spent only on turns the
+ * first extractor could not finish.
+ */
 export async function handleTurn(
   input: TurnInput,
   league: League,
   extract: Extractor,
+  escalation?: Escalation,
 ): Promise<TurnResult> {
-  const attempt = async (text: string): Promise<TurnResult> => {
-    const spoken = await extract(text, input.currentProposal, league);
+  // What the fan most likely meant in full, for handing to the escalation.
+  let fullSentence = input.text;
+  const attemptWith = (extractor: Extractor) => async (text: string): Promise<TurnResult> => {
+    const spoken = await extractor(text, input.currentProposal, league);
     const { proposal, questions, unknownPlayer, missingPickYear } = interpretTrade(spoken, league, input.date);
     // A consent or waived bonus from an earlier turn holds for as long as that player stays in the trade.
     const inTrade = new Set(proposal.transfers.map((t) => (t.asset.kind === 'player' ? t.asset.playerId : '')));
@@ -149,6 +166,9 @@ export async function handleTurn(
     };
   };
 
+  const attempt = attemptWith(extract);
+
+  const settled = await (async (): Promise<TurnResult> => {
   const direct = await attempt(input.text);
   const pending = input.pending;
   if (direct.status === 'validated' || !pending) return direct;
@@ -159,6 +179,7 @@ export async function handleTurn(
     if (!year) return direct;
     const withYear = pending.text.replace(/(?<!20\d\d )\b(first|1st|second|2nd)\b/i, `${year} $1`);
     if (withYear === pending.text) return direct;
+    fullSentence = withYear;
     return attempt(withYear);
   }
 
@@ -168,10 +189,35 @@ export async function handleTurn(
   const corrected = pending.text.replace(new RegExp(escapeRegExp(pending.unknown), 'i'), answer);
   if (corrected === pending.text) return direct;
 
+  // If this fails too, the escalation gets the original sentence and the answer, not the splice.
+  fullSentence = `${pending.text}\n\nAsked who "${pending.unknown}" was, the fan answered: ${input.text}`;
   const retried = await attempt(corrected);
   if (retried.status === 'validated' || !retried.pending) return retried;
   // The answer itself wasn't recognised: keep pointing at the original sentence
   // so the next answer can fix it. Any other question is about the corrected sentence.
   const sameGap = !retried.pending.pickYear && answer.toLowerCase().includes(retried.pending.unknown.toLowerCase());
   return sameGap ? { ...retried, pending } : retried;
+  })();
+
+  // A finished trade needs no second opinion. Nor does "which year is that pick?":
+  // the year was never said, so no amount of understanding will find it.
+  if (settled.status === 'validated' || !escalation || settled.pending?.pickYear) return settled;
+
+  try {
+    const second = await attemptWith(escalation.extract)(fullSentence);
+    if (second.status === 'validated') {
+      escalation.onResult?.('solved');
+      return second;
+    }
+    // It worked out who and what, and only the pick's year is missing: that is progress.
+    if (second.pending?.pickYear) {
+      escalation.onResult?.('narrowed');
+      return second;
+    }
+    escalation.onResult?.('no better');
+  } catch (e) {
+    // Out of credit, no network, a refusal: the first extractor's question still stands.
+    escalation.onResult?.('failed', e);
+  }
+  return settled;
 }

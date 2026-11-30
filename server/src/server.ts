@@ -3,9 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
 import { currentLeague } from './data/current-2026-27.ts';
 import { ExtractionError, createClaudeExtractor } from './parse/claude.ts';
-import type { Extractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
-import type { PendingQuestion } from './parse/converse.ts';
+import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { createRuleExtractor } from './parse/rules.ts';
 import type { League, TradeProposal } from './types.ts';
 
@@ -46,29 +45,31 @@ function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-// With Claude credentials, Claude understands the utterance and the free
-// rule-based extractor is the fallback if the API fails. Without them, the
-// rule-based extractor does the job alone.
+// The free rule-based extractor understands every sentence it can. With
+// Claude credentials, a sentence it gets stuck on is handed to Claude once;
+// without them it works alone. So Claude is paid for only on the turns that
+// need it.
 const rules = createRuleExtractor();
 const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
-function buildExtractor(): Extractor {
-  if (!hasClaude) return rules;
-  const claude = createClaudeExtractor();
-  return async (text, current, league) => {
-    try {
-      return await claude(text, current, league);
-    } catch (e) {
-      if (e instanceof Anthropic.APIError) {
-        console.error(`Claude API error ${e.status ?? ''}; using rule-based parsing for this turn.`);
-        return rules(text, current, league);
-      }
-      throw e;
-    }
-  };
-}
+const usage = { turns: 0, escalated: 0 };
 
-const extractor = buildExtractor();
+const escalation: Escalation | undefined = hasClaude
+  ? {
+      extract: createClaudeExtractor(),
+      onResult: (outcome, error) => {
+        usage.escalated++;
+        const share = `${usage.escalated} of ${usage.turns} turns sent to Claude so far`;
+        if (outcome !== 'failed') {
+          console.log(`Claude: ${outcome} (${share}).`);
+        } else if (error instanceof Anthropic.APIError) {
+          console.error(`Claude API error ${error.status ?? ''}; kept the rule-based answer (${share}).`);
+        } else {
+          console.error(`Claude failed: ${error instanceof Error ? error.message : String(error)}; kept the rule-based answer.`);
+        }
+      },
+    }
+  : undefined;
 
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
@@ -113,6 +114,7 @@ const server = createServer(async (req, res) => {
       if (typeof body?.text !== 'string' || !body.text.trim()) {
         return send(res, 400, { error: 'Expected { text: "what the user said" }' });
       }
+      usage.turns++;
       const turn = await handleTurn(
         {
           text: body.text,
@@ -121,7 +123,8 @@ const server = createServer(async (req, res) => {
           date: body.date,
         },
         body.league ?? currentLeague,
-        extractor,
+        rules,
+        escalation,
       );
       return send(res, 200, turn);
     } catch (e) {
@@ -135,5 +138,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`TradeMic rules engine listening on http://localhost:${PORT}`);
-  console.log(`Understanding speech with: ${hasClaude ? 'Claude' : 'rule-based parser (no API key set)'}`);
+  console.log(
+    `Understanding speech with: ${hasClaude ? 'rule-based parser, then Claude when it is stuck' : 'rule-based parser (no API key set)'}`,
+  );
 });

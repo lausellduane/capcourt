@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { currentLeague } from '../src/data/current-2026-27.ts';
+import type { Extractor } from '../src/parse/claude.ts';
 import { handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
@@ -398,4 +399,81 @@ test('a fix for a four-team trade can send the added player to any team in the d
   assert.ok(turn.suggestions.length > 0, turn.reply);
   for (const s of turn.suggestions) assert.equal(s.result.valid, true, s.description);
   assert.doesNotMatch(turn.reply, /couldn't find a small change/);
+});
+
+test('the costlier extractor is used only on turns the rules cannot finish', async () => {
+  // A stand-in for Claude: it records what it was asked and "understands" one garbled sentence.
+  const asked: string[] = [];
+  const outcomes: string[] = [];
+  const player = (from: string, to: string, id: string) => ({
+    from,
+    to,
+    kind: 'player' as const,
+    player: id,
+    pickYear: null,
+    pickRound: null,
+    pickOriginalTeam: null,
+    cashAmount: null,
+  });
+  const standIn: Extractor = async (text) => {
+    asked.push(text);
+    if (/lego/i.test(text)) {
+      return {
+        transfers: [
+          player('MIA', 'BKN', 'nikola-jovic'),
+          player('MIA', 'BKN', 'andrew-wiggins'),
+          player('BKN', 'MIA', 'michael-porter'),
+        ],
+        clarification: null,
+        consents: null,
+        waivedTradeBonuses: null,
+      };
+    }
+    return { transfers: [], clarification: 'I could not follow that.', consents: null, waivedTradeBonuses: null };
+  };
+  const escalation = { extract: standIn, onResult: (outcome: string) => void outcomes.push(outcome) };
+  const turn = (text: string, pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, pending, date: '2026-11-29' }, currentLeague, rules, escalation);
+
+  // The rules understand this, so nothing is spent.
+  validated(await turn('Vanderbilt to the Jazz for Josh Green'));
+  assert.deepEqual(asked, []);
+
+  // The rules stop at "lego"; the stand-in is asked once, and its trade is used.
+  const garbled = 'the Miami Heat trade lego Andrew Wiggins to the Brooklyn Nets for Michael Porter Jr';
+  const solved = validated(await turn(garbled));
+  assert.deepEqual(asked, [garbled]);
+  assert.deepEqual(players(solved), ['MIA>BKN nikola-jovic', 'MIA>BKN andrew-wiggins', 'BKN>MIA michael-porter']);
+  assert.deepEqual(outcomes, ['solved']);
+
+  // When it does no better, the rules' own question stands, with its follow-up intact.
+  const lost = await turn('Zzyzx Qwerty to the Nets for Michael Porter Jr');
+  assert.equal(lost.status, 'clarify');
+  assert.match(lost.reply, /couldn't find a player called "zzyzx qwerty"/);
+  assert.equal(lost.status === 'clarify' && lost.pending?.unknown, 'zzyzx qwerty');
+  assert.equal(outcomes[1], 'no better');
+
+  // A missing pick year is never sent on: the year was not said, so there is nothing to work out.
+  const before = asked.length;
+  const year = await turn('Heat send a first to the Bulls for a 2033 second');
+  assert.equal(year.status, 'clarify');
+  assert.equal(asked.length, before);
+
+  // If it breaks (no credit, no network), the turn still ends with the rules' question.
+  const broken = await handleTurn({ text: garbled, date: '2026-11-29' }, currentLeague, rules, {
+    extract: async () => {
+      throw new Error('out of credit');
+    },
+    onResult: (outcome) => void outcomes.push(outcome),
+  });
+  assert.equal(broken.status, 'clarify');
+  assert.match(broken.reply, /couldn't find a player called "lego"/);
+  assert.equal(outcomes[outcomes.length - 1], 'failed');
+
+  // An answer to "who did you mean?" that still fails is passed on with the original sentence.
+  asked.length = 0;
+  const first = await handleTurn({ text: 'Zzyzx Qwerty to the Nets for Michael Porter Jr', date: '2026-11-29' }, currentLeague, rules);
+  await turn('I mean Qwertyuiop', first.status === 'clarify' ? first.pending : undefined);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /Zzyzx Qwerty to the Nets[\s\S]*the fan answered: I mean Qwertyuiop/);
 });
