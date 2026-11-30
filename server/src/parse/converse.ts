@@ -40,8 +40,10 @@ export type TurnResult =
 export interface PendingQuestion {
   /** The sentence that couldn't be resolved. */
   text: string;
-  /** The name in it that matched nobody. */
+  /** The name in it that matched nobody; empty when the question is about a pick's year. */
   unknown: string;
+  /** The question was which year a pick is. */
+  pickYear?: boolean;
 }
 
 export interface TurnInput {
@@ -110,7 +112,7 @@ export async function handleTurn(
 ): Promise<TurnResult> {
   const attempt = async (text: string): Promise<TurnResult> => {
     const spoken = await extract(text, input.currentProposal, league);
-    const { proposal, questions, unknownPlayer } = interpretTrade(spoken, league, input.date);
+    const { proposal, questions, unknownPlayer, missingPickYear } = interpretTrade(spoken, league, input.date);
     // A consent or waived bonus from an earlier turn holds for as long as that player stays in the trade.
     const inTrade = new Set(proposal.transfers.map((t) => (t.asset.kind === 'player' ? t.asset.playerId : '')));
     const keep = (now: string[] | undefined, before: string[] | undefined) => {
@@ -124,13 +126,26 @@ export async function handleTurn(
       status: 'clarify',
       reply: questions.join(' '),
       proposal: input.currentProposal,
-      pending: unknownPlayer ? { text, unknown: unknownPlayer } : undefined,
+      pending: unknownPlayer
+        ? { text, unknown: unknownPlayer }
+        : missingPickYear
+          ? { text, unknown: '', pickYear: true }
+          : undefined,
     };
   };
 
   const direct = await attempt(input.text);
   const pending = input.pending;
   if (direct.status === 'validated' || !pending) return direct;
+
+  if (pending.pickYear) {
+    // "2030" answers "which year?": put it in front of the pick that had none.
+    const year = input.text.match(/\b20\d\d\b/)?.[0];
+    if (!year) return direct;
+    const withYear = pending.text.replace(/(?<!20\d\d )\b(first|1st|second|2nd)\b/i, `${year} $1`);
+    if (withYear === pending.text) return direct;
+    return attempt(withYear);
+  }
 
   // The last turn asked "who did you mean?" and this one isn't a trade by
   // itself, so read it as the answer: put the name into the original sentence.

@@ -289,7 +289,7 @@ export default function TradeMicScreen() {
       >
         {/* HEADER */}
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerText}>
             <View style={styles.titleRow}>
               <SplitText text="TradeMic" by="letter" style={styles.title} />
               <View style={[styles.badge, { backgroundColor: theme.accent }]}>
@@ -550,12 +550,14 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
   },
+  // Takes the room the buttons leave, so they are never pushed off a narrow screen.
+  headerText: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
   badge: { backgroundColor: COLORS.heat, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  headerActions: { flexDirection: 'row', gap: 8 },
+  headerActions: { flexDirection: 'row', gap: 8, marginLeft: 12 },
   iconButton: {
     width: 40,
     height: 40,

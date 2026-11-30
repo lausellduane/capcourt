@@ -249,3 +249,41 @@ test('a failed trade comes with fixes the engine has checked', async () => {
     }
   }
 });
+
+test('players named in one breath, with no pause between them, are told apart', async () => {
+  // Speech recognition gives no commas, and spells Jovic the way it sounds.
+  const said =
+    'the Miami Heat trade and Nikola jovich Andrew Wiggins and a 2030 first round pick to the Brooklyn Nets for Michael Porter Jr';
+  const turn = validated(await say(said));
+  assert.deepEqual(players(turn), [
+    'MIA>BKN nikola-jovic',
+    'MIA>BKN andrew-wiggins',
+    'MIA>BKN pick',
+    'BKN>MIA michael-porter',
+  ]);
+
+  // With no team named either, "jovich" is still Jovic (one letter off), not Jokic (two).
+  const bare = validated(await say('Nikola jovich Andrew Wiggins for Michael Porter Jr'));
+  assert.deepEqual(players(bare), ['MIA>BKN nikola-jovic', 'MIA>BKN andrew-wiggins', 'BKN>MIA michael-porter']);
+
+  // A name that really matches nobody is still asked about.
+  const unknown = await say('Nikola jovich Zzyzx Qwerty for Michael Porter Jr');
+  assert.equal(unknown.status, 'clarify');
+});
+
+test('a bare year answers "which year is that pick?"', async () => {
+  const asked = await say('the Heat trade Nikola Jovic Andrew Wiggins and a first round pick to the Nets for Michael Porter Jr');
+  assert.equal(asked.status, 'clarify');
+  assert.match(asked.reply, /Which year is the Heat first-round pick/);
+  assert.equal(asked.status === 'clarify' && asked.pending?.pickYear, true);
+
+  const answered = validated(
+    await handleTurn(
+      { text: '2030', pending: asked.status === 'clarify' ? asked.pending : undefined, date: '2026-11-29' },
+      currentLeague,
+      rules,
+    ),
+  );
+  const pick = answered.proposal.transfers.find((t) => t.asset.kind === 'pick');
+  assert.deepEqual(pick?.asset, { kind: 'pick', year: 2030, round: 1, originalTeam: 'MIA' });
+});

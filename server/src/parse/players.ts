@@ -75,6 +75,7 @@ export function resolvePlayer(spoken: string, league: League, fromTeam?: TeamId)
   // "a d" and "add" both become "ad".
   const squeezed = key.replace(/ /g, '').replace(/(.)\1+/g, '$1');
 
+  const nearMiss = (m: PlayerMatch) => closeEnough(normalize(m.player.name), key);
   const tiers: ((m: PlayerMatch) => boolean)[] = [
     (m) => m.player.id === spoken.trim() || normalize(m.player.id) === key,
     (m) => normalize(m.player.name) === key,
@@ -91,7 +92,7 @@ export function resolvePlayer(spoken: string, league: League, fromTeam?: TeamId)
         .join('');
       return initials.length >= 2 && (initials === key || initials === squeezed);
     },
-    (m) => closeEnough(normalize(m.player.name), key),
+    nearMiss,
     // Each spoken word is a near-miss of the matching word: "Luca Donchich".
     (m) => {
       const parts = normalize(m.player.name).split(' ');
@@ -124,6 +125,12 @@ export function resolvePlayer(spoken: string, league: League, fromTeam?: TeamId)
 
   for (const matches of tiers) {
     let candidates = all.filter(matches);
+    if (matches === nearMiss && candidates.length > 1) {
+      // "Jovich" is one letter from Jovic and two from Jokic: the nearest spelling wins.
+      const distance = (m: PlayerMatch) => editDistance(normalize(m.player.name), key);
+      const nearest = Math.min(...candidates.map(distance));
+      candidates = candidates.filter((c) => distance(c) === nearest);
+    }
     if (candidates.length > 1 && fromTeam) {
       const onTeam = candidates.filter((c) => c.teamId === fromTeam);
       if (onTeam.length > 0) candidates = onTeam;

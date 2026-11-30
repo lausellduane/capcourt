@@ -36,6 +36,7 @@ export interface Evaluation {
 export interface PendingQuestion {
   text: string;
   unknown: string;
+  pickYear?: boolean;
 }
 
 export type TurnResult =

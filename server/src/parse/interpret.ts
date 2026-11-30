@@ -56,6 +56,8 @@ export interface Interpretation {
   questions: string[];
   /** A spoken player name that matched nobody, if that is what a question is about. */
   unknownPlayer?: string;
+  /** A question is "which year is that pick?". */
+  missingPickYear?: boolean;
 }
 
 /** Turns the model's loose extraction into an exact proposal, or questions where it can't. */
@@ -65,6 +67,7 @@ export function interpretTrade(
   date?: string,
 ): Interpretation {
   let unknownPlayer = spoken.unknownPlayer;
+  let missingPickYear = false;
   const questions: string[] = [];
   const transfers: TradeTransfer[] = [];
   const ask = (q: string) => {
@@ -111,6 +114,7 @@ export function interpretTrade(
       if (round !== 1 && round !== 2) {
         ask(`Is the ${teamNickname(from)} pick a first or a second?`);
       } else if (!t.pickYear) {
+        missingPickYear = true;
         ask(`Which year is the ${teamNickname(from)} ${round === 1 ? 'first' : 'second'}-round pick?`);
       } else {
         let original = t.pickOriginalTeam ? resolveTeam(t.pickOriginalTeam) : from;
@@ -180,5 +184,6 @@ export function interpretTrade(
     },
     questions,
     unknownPlayer,
+    ...(missingPickYear ? { missingPickYear } : {}),
   };
 }

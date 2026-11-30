@@ -198,6 +198,37 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     cashAmount: asset.kind === 'cash' ? asset.amount : null,
   });
 
+  /**
+   * Speech has no commas: "Nikola Jovic Andrew Wiggins" arrives as one name.
+   * When a name matches nobody, it is split into the fewest names that each match someone.
+   */
+  const splitRun = (name: string, team?: TeamId): string[] => {
+    const known = (n: string) => resolvePlayer(n, league, team).status !== 'unknown';
+    const words = name.split(' ');
+    if (words.length < 2 || known(name)) return [name];
+    // best[i] is the fewest names that cover the first i words.
+    const best: (string[] | undefined)[] = [[]];
+    for (let end = 1; end <= words.length; end++) {
+      for (let start = Math.max(0, end - 4); start < end; start++) {
+        const before = best[start];
+        if (!before) continue;
+        const chunk = words.slice(start, end).join(' ');
+        if (!known(chunk)) continue;
+        const current = best[end];
+        if (!current || before.length + 1 < current.length) best[end] = [...before, chunk];
+      }
+    }
+    return best[words.length] ?? [name];
+  };
+
+  /** A spoken list of assets; `team` is who is sending them, when the sentence said. */
+  const list = (text: string, team?: TeamId): Asset[] =>
+    parseList(text).flatMap((asset) =>
+      asset.kind === 'player'
+        ? splitRun(asset.name, team).map((name): Asset => ({ kind: 'player', name }))
+        : [asset],
+    );
+
   /** The one team a list of assets belongs to, judging by its players. */
   const ownerOf = (assets: Asset[]): TeamId | undefined => {
     const teams = new Set<TeamId>();
@@ -218,8 +249,8 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
       const to = resolveTeam(m[3]);
       if (from && to) {
         return [
-          ...parseList(m[2]).map((a) => transfer(a, from, to)),
-          ...(m[4] ? parseList(m[4]).map((a) => transfer(a, to, from)) : []),
+          ...list(m[2], from).map((a) => transfer(a, from, to)),
+          ...(m[4] ? list(m[4], to).map((a) => transfer(a, to, from)) : []),
         ];
       }
     }
@@ -229,8 +260,9 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     if (m) {
       const to = resolveTeam(m[1]);
       if (to) {
-        const assets = parseList(m[2]);
-        const from = (m[3] && resolveTeam(m[3])) || ownerOf(assets);
+        const named = (m[3] && resolveTeam(m[3])) || undefined;
+        const assets = list(m[2], named);
+        const from = named || ownerOf(assets);
         if (!from) throw new Unclear(`Which team is sending that to ${m[1]}?`);
         return assets.map((a) => transfer(a, from, to));
       }
@@ -243,12 +275,12 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     if (m) {
       const to = resolveTeam(m[2]);
       if (to) {
-        const assets = parseList(m[1]);
+        const assets = list(m[1]);
         const from = ownerOf(assets);
         if (!from) throw new Unclear(`Which team is sending that to ${m[2]}?`);
         return [
           ...assets.map((a) => transfer(a, from, to)),
-          ...(m[3] ? parseList(m[3]).map((a) => transfer(a, to, from)) : []),
+          ...(m[3] ? list(m[3], to).map((a) => transfer(a, to, from)) : []),
         ];
       }
     }
@@ -256,8 +288,8 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     // "<assets> for <assets>"
     m = body.match(/^(.+?) for (.+)$/);
     if (m) {
-      const left = parseList(m[1]);
-      const right = parseList(m[2]);
+      const left = list(m[1]);
+      const right = list(m[2]);
       const a = ownerOf(left);
       const b = ownerOf(right);
       if (!a || !b || a === b) throw new Unclear('Which two teams are making that trade?');
@@ -307,7 +339,7 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     text.match(/^(?:remove|take out|drop|leave out|lose) (.+)$/) ?? text.match(/^take (.+) out\b.*$/);
   if (m) {
     let next = base;
-    for (const asset of parseList(m[1].replace(/ (?:from|of|out of) (?:the|this) (?:trade|deal)$/, ''))) {
+    for (const asset of list(m[1].replace(/ (?:from|of|out of) (?:the|this) (?:trade|deal)$/, ''))) {
       const before = next.length;
       if (asset.kind === 'player') {
         const who = find(asset.name);
@@ -336,7 +368,7 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     const dest = named ? resolveTeam(named) : undefined;
     if (named && !dest) throw new Unclear(`Which team did you mean by "${named}"?`);
     const inTrade = new Set(base.flatMap((t) => [t.from, t.to]));
-    const added = parseList(m[1]).map((asset) => {
+    const added = list(m[1]).map((asset) => {
       const from = asset.kind === 'player' ? find(asset.name).teamId : asset.kind === 'pick' ? asset.original : null;
       if (!from) throw new Unclear('Which team is adding that?');
       const others = [...inTrade].filter((t) => t !== from);
