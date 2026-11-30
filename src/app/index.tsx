@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowRight,
+  Bookmark,
   CheckCircle2,
   Mic,
   RotateCcw,
@@ -25,20 +26,8 @@ import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
-
-const COLORS = {
-  bg: '#0a0a0c',
-  card: '#141416',
-  cardBorder: '#242428',
-  text: '#f4f4f5',
-  textMuted: '#a1a1aa',
-  heat: '#ff4f00',
-  heatDark: '#cc3f00',
-  success: '#22c55e',
-  danger: '#ef4444',
-  warning: '#f59e0b',
-  recording: '#ff2d55',
-};
+import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
+import { COLORS } from '../theme';
 
 interface Turn {
   id: number;
@@ -136,6 +125,36 @@ export default function TradeMicScreen() {
       setBusy(false);
     }
   };
+
+  // ---- Saved trades ----
+  const savedTrades = useSavedTrades();
+  const savedCopy = evaluation ? findSaved(evaluation.proposal, savedTrades) : undefined;
+  const toggleSaved = () => {
+    if (!evaluation) return;
+    if (savedCopy) removeTrade(savedCopy.id);
+    else saveTrade(evaluation);
+  };
+
+  // A trade opened from the Saved tab replaces the conversation and is checked again.
+  useEffect(
+    () =>
+      onOpenSaved((saved) => {
+        Speech.stop();
+        pending.current = undefined;
+        recall.current = null;
+        setTurns([]);
+        setEvaluation(null);
+        setTyped('');
+        setBusy(true);
+        validate(saved.proposal)
+          .then((result) => show('Opened a saved trade', result, false))
+          .catch((e) =>
+            respond('Opened a saved trade', e instanceof Error ? e.message : 'Something went wrong.', 'error', false),
+          )
+          .finally(() => setBusy(false));
+      }),
+    [respond, show],
+  );
 
   // ---- Earlier entries ----
   /** Puts an earlier entry back in the text box, ready to edit or send again. */
@@ -251,7 +270,7 @@ export default function TradeMicScreen() {
   const warnings = result?.issues.filter((i) => i.severity === 'warning') ?? [];
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.container}
         // Android draws edge to edge, so the window no longer shrinks for the keyboard by itself.
@@ -334,13 +353,28 @@ export default function TradeMicScreen() {
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardLabel}>CURRENT TRADE</Text>
-                <View style={[styles.pill, result.valid ? styles.pillValid : styles.pillInvalid]}>
-                  {result.valid ? (
-                    <CheckCircle2 size={14} color="#fff" />
-                  ) : (
-                    <XCircle size={14} color="#fff" />
-                  )}
-                  <Text style={styles.pillText}>{result.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
+                <View style={styles.cardHeaderRight}>
+                  <View style={[styles.pill, result.valid ? styles.pillValid : styles.pillInvalid]}>
+                    {result.valid ? (
+                      <CheckCircle2 size={14} color="#fff" />
+                    ) : (
+                      <XCircle size={14} color="#fff" />
+                    )}
+                    <Text style={styles.pillText}>{result.valid ? 'LEGAL' : 'NOT LEGAL'}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.saveButton}
+                    onPress={toggleSaved}
+                    accessibilityRole="button"
+                    accessibilityLabel={savedCopy ? 'Remove from saved trades' : 'Save this trade'}
+                    hitSlop={8}
+                  >
+                    <Bookmark
+                      size={20}
+                      color={savedCopy ? COLORS.heat : COLORS.textMuted}
+                      fill={savedCopy ? COLORS.heat : 'none'}
+                    />
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -552,6 +586,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
+  cardHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  saveButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   cardLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 1.5 },
   pill: {
     flexDirection: 'row',

@@ -11,6 +11,18 @@ import type {
 
 export const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** "2026-12-15" as "December 15"; the year is added when it differs from `today`'s. */
+export function sayDate(iso: string, today: string): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  const text = `${MONTHS[month - 1]} ${day}`;
+  return iso.slice(0, 4) === today.slice(0, 4) ? text : `${text}, ${year}`;
+}
+
 export interface IncomingPlayer {
   player: Player;
   /** Salary plus any unwaived trade bonus. */

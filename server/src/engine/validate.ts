@@ -9,7 +9,7 @@ import type {
   TradeProposal,
   ValidationResult,
 } from '../types.ts';
-import { checkSalary, money } from './salary.ts';
+import { checkSalary, money, sayDate } from './salary.ts';
 import type { IncomingPlayer } from './salary.ts';
 
 interface Side {
@@ -117,7 +117,7 @@ export function validateTrade(proposal: TradeProposal, league: League): Validati
           code: 'NOT_YET_TRADABLE',
           teamId: t.from,
           playerId: id,
-          message: `${player.name} can't be traded until ${player.tradableOn}.`,
+          message: `${player.name} can't be traded until ${sayDate(player.tradableOn, date)}.`,
         });
       }
       const bonus = proposal.waivedTradeBonuses?.includes(id) ? 0 : (player.tradeBonus ?? 0);

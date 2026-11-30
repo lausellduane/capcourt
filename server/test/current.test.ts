@@ -52,7 +52,7 @@ test('the example trades shown in the app behave as described', async () => {
 test('players signed last summer cannot be traded yet', async () => {
   const turn = validated(await say('Markkanen to the Lakers for Austin Reaves'));
   assert.equal(turn.result.valid, false);
-  assert.match(turn.reply, /Austin Reaves can't be traded until 2027-01-15/);
+  assert.match(turn.reply, /Austin Reaves can't be traded until January 15, 2027\./);
 });
 
 test('current names are matched when misheard or shortened', async () => {
