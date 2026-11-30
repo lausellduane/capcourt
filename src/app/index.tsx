@@ -24,13 +24,13 @@ import {
   VolumeX,
   XCircle,
 } from 'lucide-react-native';
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { talk, validate, vocabulary } from '../api';
+import { talk, validate } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
 import { recordDailyTry } from '../daily';
 import { DailyBanner } from '../DailyBanner';
 import { mark } from '../feedback';
+import { useMic } from '../mic';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
@@ -59,8 +59,6 @@ const EXAMPLES = [
 export default function TradeMicScreen() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
-  const [listening, setListening] = useState(false);
-  const [heard, setHeard] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const { muted } = useSettings();
@@ -77,18 +75,8 @@ export default function TradeMicScreen() {
   const pending = useRef<PendingQuestion | undefined>(undefined);
   const mutedRef = useRef(false);
   mutedRef.current = muted;
-  // What the recognizer has heard this session, and whether it was sent yet.
-  const session = useRef({ transcript: '', sent: false });
 
   useEffect(() => () => void stopSpeaking(), []);
-
-  // Player and team names, passed to the recognizer so it favours them.
-  const names = useRef<string[]>([]);
-  useEffect(() => {
-    void vocabulary().then((phrases) => {
-      names.current = phrases;
-    });
-  }, []);
 
   const respond = useCallback((you: string, reply: string, tone: Turn['tone'], reusable = true) => {
     setTurns((prev) => [...prev, { id: nextId.current++, you, reusable, reply, tone }]);
@@ -211,67 +199,23 @@ export default function TradeMicScreen() {
 
   // ---- Speech recognition ----
 
-  const sendHeard = useCallback(() => {
-    const s = session.current;
-    if (s.sent || !s.transcript.trim()) return;
-    s.sent = true;
-    setHeard('');
-    void submit(s.transcript);
-  }, [submit]);
+  const mic = useMic({
+    onText: (text) => void submit(text),
+    onProblem: (message) => respond('', message, 'error'),
+  });
+  const { listening, heard } = mic;
 
-  useSpeechRecognitionEvent('start', () => setListening(true));
-  useSpeechRecognitionEvent('result', (event) => {
-    const transcript = event.results[0]?.transcript ?? '';
-    session.current.transcript = transcript;
-    setHeard(transcript);
-    if (event.isFinal) sendHeard();
-  });
-  useSpeechRecognitionEvent('end', () => {
-    setListening(false);
-    // Some devices end without marking a result final.
-    sendHeard();
-    setHeard('');
-  });
-  useSpeechRecognitionEvent('error', (event) => {
-    setListening(false);
-    if (event.error === 'aborted') return;
-    const message =
-      event.error === 'no-speech'
-        ? "I didn't hear anything. Tap the mic and try again."
-        : event.error === 'not-allowed'
-          ? 'TradeMic needs microphone and speech recognition permission. You can also type a trade below.'
-          : `Speech recognition failed (${event.error}). You can type a trade below.`;
-    respond('', message, 'error');
-  });
-
-  const startListening = async () => {
+  const startListening = () => {
     stopSpeaking();
-    session.current = { transcript: '', sent: false };
-    setHeard('');
-    try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) {
-        respond('', 'TradeMic needs microphone permission to listen. You can also type a trade below.', 'error');
-        return;
-      }
-      ExpoSpeechRecognitionModule.start({
-        lang: 'en-US',
-        interimResults: true,
-        continuous: false,
-        contextualStrings: names.current,
-      });
-    } catch {
-      respond('', "Speech recognition isn't available here. You can type a trade below.", 'error');
-    }
+    void mic.start();
   };
 
   const reset = () => {
     stopSpeaking();
-    if (listening) ExpoSpeechRecognitionModule.abort();
+    mic.cancel();
     pending.current = undefined;
     setTurns([]);
     setEvaluation(null);
-    setHeard('');
     setTyped('');
   };
 
@@ -535,7 +479,7 @@ export default function TradeMicScreen() {
             ) : listening ? (
               <TouchableOpacity
                 style={[styles.roundButton, styles.roundButtonListening]}
-                onPress={() => ExpoSpeechRecognitionModule.stop()}
+                onPress={mic.stop}
                 accessibilityLabel="Stop listening"
               >
                 <Square size={20} color="#fff" fill="#fff" />

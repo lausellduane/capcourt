@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TeamId, TradeProposal, ValidationResult } from '../server/src/types';
 
 export type { TradeProposal, ValidationResult };
@@ -88,3 +89,7 @@ export const validate = (proposal: TradeProposal) =>
 
 /** A made-up trade for the guessing game, with the verdict the app holds back until the guess. */
 export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`/api/quiz?level=${level}`);
+
+/** A trade that isn't legal, for the fixing game, with what a fix has to keep. */
+export type FixQuestion = Evaluation & { puzzle: FixPuzzle };
+export const fixPuzzle = () => post<FixQuestion>('/api/fix');

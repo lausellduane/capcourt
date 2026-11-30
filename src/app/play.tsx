@@ -15,6 +15,8 @@ import type { Evaluation } from '../api';
 import { CapPicture } from '../CapPicture';
 import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
+import { FixGame } from '../FixGame';
+import { GameSwitch } from '../GameSwitch';
 import { mark } from '../feedback';
 import { Appear, Aurora, Confetti, Ember, Flash, Pop, PressScale, Reveal, SplitText } from '../flair';
 import { isMilestone, recordFight, recordGuess, recordHint, useQuizScore } from '../quiz';
@@ -78,7 +80,12 @@ function BossBar({ health, lives, bossHit, playerHit, wins, losses }: BossBarPro
   );
 }
 
+/** The Play tab: whichever of the two games was last chosen. */
 export default function PlayScreen() {
+  return useSettings().game === 'fix' ? <FixGame /> : <GuessGame />;
+}
+
+function GuessGame() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const dockRoom = DOCK_SPACE + Math.max(insets.bottom, 10);
@@ -172,6 +179,7 @@ export default function PlayScreen() {
           <SplitText text="Guess the verdict" by="letter" style={styles.title} stagger={30} />
           <Text style={styles.subtitle}>Would the league allow this trade? Make the call.</Text>
         </View>
+        <GameSwitch />
 
         {/* Changing level deals a new trade; each level keeps its own score. */}
         <View style={styles.levels} accessibilityRole="radiogroup" accessibilityLabel="Difficulty">

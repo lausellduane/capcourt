@@ -17,10 +17,12 @@ export interface Settings {
   muted: boolean;
   /** How hard the guessing game is. */
   level: LevelId;
+  /** Which game the Play tab opens on. */
+  game: 'guess' | 'fix';
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';
-const DEFAULTS: Settings = { capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, level: DEFAULT_LEVEL };
+const DEFAULTS: Settings = { capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, level: DEFAULT_LEVEL, game: 'guess' };
 
 let settings = DEFAULTS;
 const listeners = new Set<() => void>();

@@ -105,6 +105,10 @@ function candidate(league: League, date: string, shape: Shape, random: Random): 
   return { transfers, date };
 }
 
+/** A random trade of a level's shape, not yet checked; undefined when the teams drawn can't make one. */
+export const randomTrade = (league: League, date: string, level: LevelId, random: Random = Math.random) =>
+  candidate(league, date, SHAPES[level], random);
+
 /**
  * How far the trade is from turning out the other way, in dollars. For a
  * legal trade, the least room any team has under a hard cap or under what it

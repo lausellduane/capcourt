@@ -8,6 +8,7 @@ import { LEVELS } from '../../server/src/levels';
 import { resetDaily, useDaily } from '../daily';
 import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, useTheme } from '../favorite';
+import { resetFix, useFixScore } from '../fix';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
@@ -56,6 +57,7 @@ export default function SettingsScreen() {
   const [calendar, setCalendar] = useState(false);
   // The guessing game keeps a score for each level.
   const quizScores = useQuizScores();
+  const fix = useFixScore();
   const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -246,6 +248,28 @@ export default function SettingsScreen() {
                 </View>
               );
             })}
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Fix the trade: {fix.fixed} fixed</Text>
+                <Text style={styles.hint}>
+                  {fix.fixed + fix.gaveUp === 0
+                    ? 'Not played yet.'
+                    : `${fix.gaveUp} given up · streak ${fix.streak} · best ${fix.best} · ${fix.firstTry} without a wasted try · ${fix.stars} ${fix.stars === 1 ? 'star' : 'stars'} · rosters shown ${fix.peeks} ${fix.peeks === 1 ? 'time' : 'times'}, ${fix.unaided} fixed without them`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetFix}
+                disabled={fix.fixed + fix.gaveUp === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the fixing game score"
+              >
+                <Text style={[styles.resetText, fix.fixed + fix.gaveUp === 0 && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View style={styles.card}>

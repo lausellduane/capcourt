@@ -6,6 +6,7 @@ import { handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
 import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
+import { changesBetween, fixTrade, keeps } from '../src/fix.ts';
 import { quizHints, quizTrade } from '../src/quiz.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
@@ -624,4 +625,32 @@ test('the daily challenge is the same all day, changes by day, and can always be
     assert.deepEqual(challenge.before.map((b) => b.teamId), [challenge.from.id, challenge.to.id]);
   }
   assert.ok(targets.size >= 24, `only ${targets.size} different challenges in 28 days`);
+});
+
+test('a trade to fix is not legal, and has a known fix that keeps its main player', () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 12; i++) {
+    const { proposal, puzzle } = fixTrade(currentLeague, '2026-11-30', random);
+    assert.equal(validateTrade(proposal, currentLeague).valid, false);
+    assert.ok(keeps(proposal, puzzle.keep), 'the main player is in the trade');
+    assert.ok(puzzle.fixes.length > 0);
+    assert.ok(puzzle.changes >= 1 && puzzle.changes <= 3);
+    assert.equal(puzzle.rosters.length, 2);
+    for (const t of proposal.transfers) {
+      const roster = puzzle.rosters.find((r) => r.teamId === t.from)!;
+      assert.ok(t.asset.kind === 'player' && roster.players.some((p) => p.id === (t.asset as { playerId: string }).playerId));
+    }
+  }
+});
+
+test('a swap counts as one change', () => {
+  const player = (playerId: string) => ({ from: 'LAL', to: 'UTA', asset: { kind: 'player' as const, playerId } });
+  const before: TradeProposal = { transfers: [player('a'), player('b')] };
+  assert.equal(changesBetween(before, { transfers: [player('a'), player('c')] }), 1);
+  assert.equal(changesBetween(before, { transfers: [player('a')] }), 1);
+  assert.equal(changesBetween(before, { transfers: [player('a'), player('b'), player('c'), player('d')] }), 2);
 });

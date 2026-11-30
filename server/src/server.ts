@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
 import { dailyChallenge } from './daily.ts';
 import { currentLeague } from './data/current-2026-27.ts';
+import { fixTrade } from './fix.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
@@ -171,6 +172,19 @@ const server = createServer(async (req, res) => {
       const question = evaluate(quizTrade(currentLeague, today, Math.random, level.id), currentLeague);
       const hints = quizHints(question.result, currentLeague).slice(0, level.hints);
       return send(res, 200, { ...question, level: level.id, hints });
+    } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // A made-up trade that isn't legal, for the fixing game, with what a fix has to keep.
+  // The fixes the server already knows are sent along; the app shows them only if the player gives up.
+  if (req.method === 'GET' && req.url === '/api/fix') {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const { proposal, puzzle } = fixTrade(currentLeague, today);
+      // The reply and the suggestions would give the answer away, and the app has the fixes it needs in the puzzle.
+      return send(res, 200, { ...evaluate(proposal, currentLeague), reply: '', suggestions: [], puzzle });
     } catch (e) {
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
     }

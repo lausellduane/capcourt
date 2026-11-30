@@ -4,6 +4,7 @@ import { CheckCircle2, Flame, Lightbulb, Trophy, XCircle } from 'lucide-react-na
 import { useTheme } from './favorite';
 import { Pop } from './flair';
 import type { LevelId } from '../server/src/levels';
+import { useFixScore } from './fix';
 import { useQuizScore } from './quiz';
 import { useStats } from './stats';
 import { COLORS } from './theme';
@@ -97,6 +98,22 @@ export function QuizScoreboard({ level }: { level: LevelId }) {
       goodWord="right"
       hints={score.hints}
       spoken={`Streak ${score.streak} right in a row. Best ${score.best}. ${score.right} right and ${score.wrong} wrong so far. ${score.hints} hints used.`}
+    />
+  );
+}
+
+/** The score in the fixing game: trades fixed in a row, and the totals. */
+export function FixScoreboard() {
+  const score = useFixScore();
+  return (
+    <ScoreStrip
+      streak={score.streak}
+      best={score.best}
+      good={score.fixed}
+      bad={score.gaveUp}
+      goodWord="fixed"
+      hints={score.peeks}
+      spoken={`Streak ${score.streak} fixed in a row. Best ${score.best}. ${score.fixed} fixed and ${score.gaveUp} given up so far. Rosters shown ${score.peeks} times.`}
     />
   );
 }
