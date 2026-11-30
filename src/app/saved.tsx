@@ -1,10 +1,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Trash2, XCircle } from 'lucide-react-native';
 import { openSaved, removeTrade, useSavedTrades } from '../saved';
 import type { SavedTrade } from '../saved';
+import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { Appear, Aurora, PressScale, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
@@ -16,6 +17,7 @@ export default function SavedTradesScreen() {
   const trades = useSavedTrades();
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
   const open = (trade: SavedTrade) => {
     openSaved(trade);
@@ -31,7 +33,7 @@ export default function SavedTradesScreen() {
           <Text style={styles.subtitle}>Kept on this device. Open one to check it again.</Text>
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: DOCK_SPACE + Math.max(insets.bottom, 10) + 12 }]}>
           {trades.length === 0 && (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No saved trades yet</Text>
@@ -96,7 +98,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   // Centred column on wide screens; full width on a phone.
   container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
-  header: { paddingTop: 8, paddingBottom: 12 },
+  header: { paddingTop: 18, paddingBottom: 14 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 

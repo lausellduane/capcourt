@@ -104,7 +104,7 @@ export function themeFor(teamId: string | null): Theme {
     team,
     accent,
     accentDark,
-    accentSoft: mix(COLORS.card, accent, 0.1),
+    accentSoft: mix(COLORS.card, accent, 0.14),
     onAccent: ink(accent),
     onAccentDark: ink(accentDark),
     second: team?.second ?? DEFAULT_SECOND,

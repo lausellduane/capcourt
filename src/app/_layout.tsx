@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Bookmark, Mic } from 'lucide-react-native';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Dock } from '../Dock';
 import { TeamPicker } from '../TeamPicker';
 import { useTeamPicker, useTheme } from '../favorite';
 import { COLORS, CONTENT_WIDTH } from '../theme';
@@ -17,6 +18,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <Tabs
+        tabBar={(props) => <Dock {...props} />}
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: COLORS.bg },

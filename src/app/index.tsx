@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowRight,
   Bookmark,
@@ -28,6 +28,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
+import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
 import { Appear, Aurora, Pop, PressScale, PulseRings, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
@@ -130,6 +131,10 @@ export default function TradeMicScreen() {
   };
 
   const theme = useTheme();
+  // Leave room for the floating dock, except while the keyboard has pushed it away.
+  const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardVisible();
+  const dockRoom = keyboardUp ? 0 : DOCK_SPACE + Math.max(insets.bottom, 10);
 
   // ---- Saved trades ----
   const savedTrades = useSavedTrades();
@@ -275,7 +280,7 @@ export default function TradeMicScreen() {
   const warnings = result?.issues.filter((i) => i.severity === 'warning') ?? [];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safe, { paddingBottom: dockRoom }]} edges={['top', 'left', 'right']}>
       <Aurora accent={theme.accent} second={theme.second} />
       <KeyboardAvoidingView
         style={styles.container}
@@ -542,8 +547,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 18,
+    paddingBottom: 14,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
