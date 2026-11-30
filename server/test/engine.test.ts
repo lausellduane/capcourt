@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { capView } from '../src/capView.ts';
 import { validateTrade } from '../src/engine/validate.ts';
+import { EFFECTS } from '../src/effects.ts';
+import { VOICES, voicesOf } from '../src/voices.ts';
 import { SEASONS, expandedLimit } from '../src/seasons.ts';
 import type { League, Player, TeamState, TradeProposal, TradeTransfer } from '../src/types.ts';
 
@@ -243,4 +245,40 @@ test('the cap picture places each team against the lines after the trade', () =>
   assert.equal(b.zoneBefore, undefined);
   assert.equal(b.standing, '$23.0M of cap room');
   assert.equal(b.hardCap, undefined);
+});
+
+test('five differently named voices are offered for each of female, male and robot', () => {
+  for (const kind of ['female', 'male', 'robot'] as const) assert.equal(voicesOf(kind).length, 5);
+  assert.equal(new Set(VOICES.map((v) => v.id)).size, 15);
+  assert.equal(new Set(VOICES.map((v) => v.name)).size, 15);
+  // Every robot has an effect, and no two share one.
+  assert.equal(new Set(voicesOf('robot').map((v) => v.effect)).size, 5);
+});
+
+test('each robot effect returns sound of a sensible length and volume', () => {
+  const rate = 24_000;
+  // A second of a voice-like tone that swells and fades.
+  const voice = Float32Array.from({ length: rate }, (_, i) => {
+    const t = i / rate;
+    return 0.5 * Math.sin(Math.PI * t) * (Math.sin(2 * Math.PI * 140 * t) + 0.5 * Math.sin(2 * Math.PI * 420 * t));
+  });
+  const before = Float32Array.from(voice);
+  for (const [id, effect] of Object.entries(EFFECTS)) {
+    const out = effect.apply(voice, rate);
+    assert.deepEqual(voice, before, `${id} changed its input`);
+    // Generated at `speed`, the result lasts about as long as the plain voice would.
+    const seconds = out.length / rate / effect.speed;
+    assert.ok(seconds > 0.9 && seconds < 1.1, `${id} lasts ${seconds}s`);
+    let peak = 0;
+    let energy = 0;
+    for (const s of out) {
+      assert.ok(Number.isFinite(s), `${id} produced a bad sample`);
+      peak = Math.max(peak, Math.abs(s));
+      energy += s * s;
+    }
+    assert.ok(peak > 0.5 && peak <= 1, `${id} peaks at ${peak}`);
+    assert.ok(Math.sqrt(energy / out.length) > 0.05, `${id} is nearly silent`);
+    // It is not the voice passed straight through.
+    assert.ok(out.length !== voice.length || out.some((s, i) => Math.abs(s - voice[i]) > 0.05), `${id} did nothing`);
+  }
 });

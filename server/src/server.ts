@@ -6,6 +6,7 @@ import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { createRuleExtractor } from './parse/rules.ts';
+import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -133,6 +134,25 @@ const server = createServer(async (req, res) => {
     }
   }
 
+  // A sentence spoken in one of the app's voices, as a WAV. A GET, so a phone's
+  // audio player can be pointed straight at it: /api/speech?text=...&voice=...&speed=...
+  if (req.method === 'GET' && req.url?.startsWith('/api/speech?')) {
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    try {
+      const wav = await speak(query.get('text') ?? '', query.get('voice') ?? '', Number(query.get('speed') ?? 1));
+      res.writeHead(200, {
+        'Content-Type': 'audio/wav',
+        'Content-Length': wav.length,
+        'Access-Control-Allow-Origin': '*',
+      });
+      return res.end(wav);
+    } catch (e) {
+      if (e instanceof SpeechRequestError) return send(res, 400, { error: e.message });
+      console.error(`Speech failed: ${e instanceof Error ? e.message : String(e)}`);
+      return send(res, 503, { error: 'The voice is not available.' });
+    }
+  }
+
   send(res, 404, { error: 'Not found' });
 });
 
@@ -140,5 +160,10 @@ server.listen(PORT, () => {
   console.log(`TradeMic rules engine listening on http://localhost:${PORT}`);
   console.log(
     `Understanding speech with: ${hasClaude ? `rule-based parser, then Claude (${MODEL}) when it is stuck` : 'rule-based parser (no API key set)'}`,
+  );
+  // Loaded now, so the first reply isn't kept waiting for it.
+  loadSpeechModel().then(
+    () => console.log('Voices ready.'),
+    (e) => console.error(`Voices unavailable; the app will use the device's own voice. ${e instanceof Error ? e.message : e}`),
   );
 });

@@ -1,12 +1,42 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { Bookmark, Mic, Settings } from 'lucide-react-native';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect } from 'react';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Dock } from '../Dock';
 import { TeamPicker } from '../TeamPicker';
 import { useTeamPicker, useTheme } from '../favorite';
 import { COLORS, CONTENT_WIDTH } from '../theme';
+
+/**
+ * In a browser, scrollbars are drawn to suit the app: slim and in the team
+ * colour, which brightens and widens under the pointer. Phones draw their own.
+ */
+function useScrollbarStyle(accent: string) {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const style = document.createElement('style');
+    style.textContent = `
+      /* Firefox only: in Chrome these two properties would switch off the rules below. */
+      @supports not selector(::-webkit-scrollbar) {
+        * { scrollbar-width: thin; scrollbar-color: ${accent} transparent; }
+      }
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+      ::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, ${accent} 70%, transparent);
+        border-radius: 999px;
+        border: 3px solid transparent;
+        background-clip: content-box;
+      }
+      ::-webkit-scrollbar-thumb:hover { background: ${accent}; border: 2px solid transparent; background-clip: content-box; }
+      ::-webkit-scrollbar-button { display: none; }
+    `;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [accent]);
+}
 
 export default function RootLayout() {
   // On a wide screen the tabs sit under the content column instead of at the far edges.
@@ -14,6 +44,7 @@ export default function RootLayout() {
   const gutter = Math.max(0, (width - CONTENT_WIDTH) / 2);
   const theme = useTheme();
   const picker = useTeamPicker();
+  useScrollbarStyle(theme.accent);
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

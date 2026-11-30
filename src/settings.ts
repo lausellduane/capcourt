@@ -5,10 +5,16 @@ import { useSyncExternalStore } from 'react';
 export interface Settings {
   /** Show each team's cap picture on saved trades. */
   capOnSaved: boolean;
+  /** The voice replies are spoken in. */
+  voice: 'female' | 'male' | 'robot';
+  /** The id of one of the voices of that kind, or null for the first. */
+  voiceId: string | null;
+  /** How the voice speaks: slower and lower, as it comes, or quicker and brighter. */
+  tone: 'calm' | 'natural' | 'upbeat';
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';
-const DEFAULTS: Settings = { capOnSaved: true };
+const DEFAULTS: Settings = { capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural' };
 
 let settings = DEFAULTS;
 const listeners = new Set<() => void>();
@@ -28,6 +34,9 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   changed({ ...settings, [key]: value });
   void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings)).catch(() => {});
 }
+
+/** The settings as they are now, for code outside a component. */
+export const getSettings = () => settings;
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

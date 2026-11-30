@@ -23,7 +23,6 @@ import {
   VolumeX,
   XCircle,
 } from 'lucide-react-native';
-import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
@@ -33,6 +32,7 @@ import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
 import { Appear, Aurora, Pop, PressScale, PulseRings, SplitText } from '../flair';
 import { COLORS, CONTENT_WIDTH } from '../theme';
+import { say, stopSpeaking } from '../voice';
 
 interface Turn {
   id: number;
@@ -73,7 +73,7 @@ export default function TradeMicScreen() {
   // What the recognizer has heard this session, and whether it was sent yet.
   const session = useRef({ transcript: '', sent: false });
 
-  useEffect(() => () => void Speech.stop(), []);
+  useEffect(() => () => void stopSpeaking(), []);
 
   // Player and team names, passed to the recognizer so it favours them.
   const names = useRef<string[]>([]);
@@ -85,7 +85,7 @@ export default function TradeMicScreen() {
 
   const respond = useCallback((you: string, reply: string, tone: Turn['tone'], reusable = true) => {
     setTurns((prev) => [...prev, { id: nextId.current++, you, reusable, reply, tone }]);
-    if (!mutedRef.current) Speech.speak(reply, { language: 'en-US' });
+    if (!mutedRef.current) void say(reply);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, []);
 
@@ -106,7 +106,7 @@ export default function TradeMicScreen() {
     async (text: string) => {
       const said = text.trim();
       if (!said) return;
-      Speech.stop();
+      stopSpeaking();
       setBusy(true);
       try {
         show(said, await talk(said, evaluationRef.current?.proposal, pending.current));
@@ -120,7 +120,7 @@ export default function TradeMicScreen() {
   );
 
   const applySuggestion = async (suggestion: Suggestion) => {
-    Speech.stop();
+    stopSpeaking();
     setBusy(true);
     try {
       show(suggestion.description, await validate(suggestion.proposal), false);
@@ -150,7 +150,7 @@ export default function TradeMicScreen() {
   useEffect(
     () =>
       onOpenSaved((saved) => {
-        Speech.stop();
+        stopSpeaking();
         pending.current = undefined;
         recall.current = null;
         setTurns([]);
@@ -234,7 +234,7 @@ export default function TradeMicScreen() {
   });
 
   const startListening = async () => {
-    Speech.stop();
+    stopSpeaking();
     session.current = { transcript: '', sent: false };
     setHeard('');
     try {
@@ -255,7 +255,7 @@ export default function TradeMicScreen() {
   };
 
   const reset = () => {
-    Speech.stop();
+    stopSpeaking();
     if (listening) ExpoSpeechRecognitionModule.abort();
     pending.current = undefined;
     setTurns([]);
@@ -265,7 +265,7 @@ export default function TradeMicScreen() {
   };
 
   const toggleMute = () => {
-    if (!muted) Speech.stop();
+    if (!muted) stopSpeaking();
     setMuted(!muted);
   };
 
