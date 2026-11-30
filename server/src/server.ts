@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
+import { dailyChallenge } from './daily.ts';
 import { currentLeague } from './data/current-2026-27.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
@@ -74,6 +75,18 @@ const escalation: Escalation | undefined = hasClaude
     }
   : undefined;
 
+// A day's challenge takes a moment to work out, and is asked for by every player: kept once made.
+const dailies = new Map<string, ReturnType<typeof dailyChallenge>['challenge']>();
+function daily(date: string) {
+  let challenge = dailies.get(date);
+  if (!challenge) {
+    challenge = dailyChallenge(currentLeague, date).challenge;
+    dailies.set(date, challenge);
+    if (dailies.size > 14) dailies.delete(dailies.keys().next().value!);
+  }
+  return challenge;
+}
+
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
@@ -132,6 +145,18 @@ const server = createServer(async (req, res) => {
       return send(res, 200, turn);
     } catch (e) {
       if (e instanceof ExtractionError) return send(res, 422, { error: e.message });
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // The day's challenge: /api/daily?date=YYYY-MM-DD, the date being the player's own
+  // day so it changes at their midnight. The same date always gives the same challenge.
+  if (req.method === 'GET' && (req.url === '/api/daily' || req.url?.startsWith('/api/daily?'))) {
+    try {
+      const asked = new URL(req.url, 'http://localhost').searchParams.get('date');
+      const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : new Date().toISOString().slice(0, 10);
+      return send(res, 200, daily(date));
+    } catch (e) {
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
     }
   }

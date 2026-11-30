@@ -5,6 +5,7 @@ import type { Extractor } from '../src/parse/claude.ts';
 import { handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
+import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
 import { quizHints, quizTrade } from '../src/quiz.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
@@ -593,4 +594,34 @@ test('each quiz level makes trades of its own shape, legal about half the time',
     }
     assert.ok(legal >= 12 && legal <= 28, `${level}: ${legal} of 40 were legal`);
   }
+});
+
+test('the daily challenge is the same all day, changes by day, and can always be done', () => {
+  const targets = new Set<string>();
+  for (let day = 1; day <= 28; day++) {
+    const date = `2026-12-${String(day).padStart(2, '0')}`;
+    const { challenge, answer } = dailyChallenge(currentLeague, date);
+
+    // Asking again on the same day gives the same challenge.
+    assert.deepEqual(dailyChallenge(currentLeague, date).challenge, challenge);
+    targets.add(`${challenge.player.id}>${challenge.to.id}`);
+
+    // The player is on the team it says, and is worth trading for.
+    const from = currentLeague.teams[challenge.from.id];
+    assert.ok(from.roster.some((p) => p.id === challenge.player.id), date);
+    assert.ok(challenge.player.salary >= 12_000_000, date);
+    assert.notEqual(challenge.from.id, challenge.to.id);
+
+    // There is a legal trade that does it, and it is counted among the ways.
+    assert.ok(challenge.ways >= 1, date);
+    assert.ok(meetsChallenge(answer, challenge), date);
+    assert.equal(validateTrade(answer, currentLeague).valid, true, date);
+
+    // A legal trade that leaves the player where he is doesn't count.
+    assert.equal(meetsChallenge({ transfers: answer.transfers.filter((t) => t.from !== challenge.from.id) }, challenge), false);
+
+    // Both teams' standing is given, with nothing about the answer.
+    assert.deepEqual(challenge.before.map((b) => b.teamId), [challenge.from.id, challenge.to.id]);
+  }
+  assert.ok(targets.size >= 24, `only ${targets.size} different challenges in 28 days`);
 });

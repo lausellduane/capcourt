@@ -28,6 +28,9 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { talk, validate, vocabulary } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
+import { recordDailyTry } from '../daily';
+import { DailyBanner } from '../DailyBanner';
+import { mark } from '../feedback';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
@@ -94,12 +97,14 @@ export default function TradeMicScreen() {
   }, []);
 
   const show = useCallback(
-    (you: string, result: TurnResult, reusable = true) => {
+    (you: string, result: TurnResult, reusable = true, daily = reusable) => {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
       if (result.status === 'validated') {
         setEvaluation(result);
         // Only a trade the user proposed scores: not a tapped fix, nor a saved trade opened again.
         if (reusable) recordTrade(result.proposal, result.result.valid);
+        // A trade spoken, typed or fixed with a tap is a try at the daily challenge; opening a saved one isn't.
+        if (daily && recordDailyTry(result.proposal, result.result.valid)) mark('milestone');
         respond(you, result.reply, result.result.valid ? 'valid' : 'invalid', reusable);
       } else {
         respond(you, result.reply, 'question', reusable);
@@ -129,7 +134,7 @@ export default function TradeMicScreen() {
     stopSpeaking();
     setBusy(true);
     try {
-      show(suggestion.description, await validate(suggestion.proposal), false);
+      show(suggestion.description, await validate(suggestion.proposal), false, true);
     } catch (e) {
       respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error', false);
     } finally {
@@ -333,6 +338,7 @@ export default function TradeMicScreen() {
         </View>
 
         <Scoreboard />
+        <DailyBanner compact={turns.length > 0 || evaluation !== null} />
 
         <AccentScroll
           ref={scrollRef}

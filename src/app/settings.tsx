@@ -5,6 +5,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Play } from 'lucide-react-native';
 import { DOCK_SPACE } from '../Dock';
 import { LEVELS } from '../../server/src/levels';
+import { resetDaily, useDaily } from '../daily';
+import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, useTheme } from '../favorite';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
@@ -50,6 +52,8 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const settings = useSettings();
   const stats = useStats();
+  const daily = useDaily();
+  const [calendar, setCalendar] = useState(false);
   // The guessing game keeps a score for each level.
   const quizScores = useQuizScores();
   const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
@@ -243,6 +247,39 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>
+                  Daily challenge: {daily.solved} solved
+                </Text>
+                <Text style={styles.hint}>
+                  {daily.streak} {daily.streak === 1 ? 'day' : 'days'} in a row · best {daily.bestStreak}. Miss a day and
+                  the run starts again.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={() => setCalendar(true)}
+                accessibilityRole="button"
+                accessibilityLabel="See past daily challenges"
+              >
+                <Text style={styles.resetText}>Calendar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetDaily}
+                disabled={daily.solved === 0 && daily.tries === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the daily challenge record"
+              >
+                <Text style={[styles.resetText, daily.solved === 0 && daily.tries === 0 && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <DailyCalendar visible={calendar} onClose={() => setCalendar(false)} />
 
           <Text style={styles.group}>LOOK</Text>
           <View style={styles.card}>
