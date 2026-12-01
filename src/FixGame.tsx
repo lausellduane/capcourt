@@ -255,16 +255,21 @@ export function FixGame() {
     <SafeAreaView style={[styles.safe, { paddingBottom: dockRoom }]} edges={['top', 'left', 'right']}>
       <Aurora accent={theme.accent} second={theme.second} />
       <KeyboardAvoidingView style={styles.container} behavior="padding">
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <SplitText text="Fix the trade" by="letter" style={styles.title} stagger={30} />
-            <Text style={styles.subtitle}>This trade breaks the rules. Change it until it is legal.</Text>
-          </View>
-          <HowToPlay game="fix" />
-        </View>
-        <GameSwitch />
-        <LevelPicker level={level} onChange={(next) => setSetting('fixLevel', next)} about={ABOUT} />
-        <FixScoreboard level={level} />
+        {/* While typing, the keyboard takes half the screen: the title, tabs and score step aside so the card and the text box both fit. */}
+        {!keyboardUp && (
+          <>
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <SplitText text="Fix the trade" by="letter" style={styles.title} stagger={30} />
+                <Text style={styles.subtitle}>This trade breaks the rules. Change it until it is legal.</Text>
+              </View>
+              <HowToPlay game="fix" />
+            </View>
+            <GameSwitch />
+            <LevelPicker level={level} onChange={(next) => setSetting('fixLevel', next)} about={ABOUT} />
+            <FixScoreboard level={level} />
+          </>
+        )}
 
         <AccentScroll
           ref={scrollRef}

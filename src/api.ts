@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
+import type { GmMission, GmProgress, GmState, WhoGuess, WhoPuzzle } from '../server/src/gamePuzzles';
 import type { HigherPlayer } from '../server/src/higher';
 import type { TeamId, TradeProposal, ValidationResult } from '../server/src/types';
 
@@ -102,3 +103,22 @@ export const higherDeck = async (level: string, after?: number) =>
 /** A batch of trades to call against the clock in Blitz. */
 export const blitzTrades = async (level: string) =>
   (await post<{ trades: Evaluation[] }>(`/api/blitz?level=${level}`)).trades;
+
+/** A player to name from clues. */
+export const whoPuzzle = (level: string) => post<WhoPuzzle>(`/api/who?level=${level}`);
+/** What the server makes of a guess at him. */
+export const whoGuess = (playerId: string, text: string) => post<WhoGuess>('/api/who/guess', { playerId, text });
+
+/** The ten trades a challenge code stands for. */
+export const challengeTrades = async (level: string, seed: string, day: number) =>
+  (await post<{ trades: Evaluation[] }>(`/api/challenge?level=${level}&seed=${seed}&day=${day}`)).trades;
+
+/** GM mode: a new mission, and where its team stands at the start. */
+export const gmStart = (level: string) => post<{ mission: GmMission; state: GmState }>(`/api/gm?level=${level}`);
+/** Where the mission's team stands after the trades made so far. */
+export const gmStateOf = (progress: GmProgress) => post<GmState>('/api/gm/state', { progress });
+/** A trade that would help from here, in words, or null if none turned up. */
+export const gmHint = async (progress: GmProgress) => (await post<{ hint: string | null }>('/api/gm/hint', { progress })).hint;
+/** One turn of talking through a trade, checked against the league as the mission's trades have left it. */
+export const gmTalk = (progress: GmProgress, text: string, currentProposal?: TradeProposal, pending?: PendingQuestion) =>
+  post<TurnResult>('/api/gm/talk', { progress, text, currentProposal, pending });

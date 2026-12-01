@@ -7,6 +7,9 @@ import { DOCK_SPACE } from '../Dock';
 import { LEVELS } from '../../server/src/levels';
 import type { LevelId } from '../../server/src/levels';
 import { resetBlitz, useBlitzScores } from '../blitz';
+import { resetChallenges, useChallengeScore } from '../challenge';
+import { resetGm, useGmScores } from '../gm';
+import { resetWho, useWhoScores } from '../who';
 import { resetDaily, useDaily } from '../daily';
 import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, useTheme } from '../favorite';
@@ -104,6 +107,9 @@ export default function SettingsScreen() {
   const fix = useFixScores();
   const higher = useHigherScores();
   const blitz = useBlitzScores();
+  const who = useWhoScores();
+  const challenge = useChallengeScore();
+  const gm = useGmScores();
   const quizPlayed = LEVELS.some((level) => quizScores[level.id].right + quizScores[level.id].wrong > 0);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -327,6 +333,34 @@ export default function SettingsScreen() {
           />
 
           <GameScores
+            title="Who is it?"
+            onReset={resetWho}
+            lines={(level) => {
+              const score = who[level];
+              if (score.right + score.wrong === 0) return null;
+              return {
+                tally: `${score.right} named, ${score.wrong} given up`,
+                more: `Streak ${score.streak} · best ${score.best} · ${score.points} ${score.points === 1 ? 'point' : 'points'}`,
+              };
+            }}
+          />
+
+          <GameScores
+            title="GM mode"
+            onReset={resetGm}
+            lines={(level) => {
+              const score = gm[level];
+              if (score.won + score.lost === 0) return null;
+              return {
+                tally: `${score.won} done, ${score.lost} lost`,
+                more:
+                  `Streak ${score.streak} · best ${score.best} · ${score.stars} ${score.stars === 1 ? 'star' : 'stars'}` +
+                  (level === 'hof' ? '' : ` · ${score.hints} ${score.hints === 1 ? 'hint' : 'hints'} used`),
+              };
+            }}
+          />
+
+          <GameScores
             title="Higher or lower"
             onReset={resetHigher}
             lines={(level) => {
@@ -338,6 +372,28 @@ export default function SettingsScreen() {
               };
             }}
           />
+
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Challenges: {challenge.won} won</Text>
+                <Text style={styles.hint}>
+                  {challenge.played === 0
+                    ? 'Not played yet.'
+                    : `${challenge.lost} lost, ${challenge.tied} tied · ${challenge.played} played in all · best ${challenge.best} of 10`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.reset}
+                onPress={resetChallenges}
+                disabled={challenge.played === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Reset the challenge record"
+              >
+                <Text style={[styles.resetText, challenge.played === 0 && { opacity: 0.4 }]}>Reset</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
           <View style={styles.card}>
             <View style={styles.row}>

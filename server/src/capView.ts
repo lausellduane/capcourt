@@ -32,8 +32,16 @@ export interface CapView {
   marks: { cap: number; tax: number; first: number; second: number };
 }
 
-/** "$192.6M" */
-export const millions = (n: number) => `$${(Math.abs(n) / 1e6).toFixed(1)}M`;
+/**
+ * "$192.6M". An amount under a tenth of a million is given in thousands,
+ * "$34K": as "$0.0M" it would read as nothing when it can be what decides a trade.
+ */
+export const millions = (n: number) => {
+  const amount = Math.abs(n);
+  return amount > 0 && amount < 100_000
+    ? `$${Math.max(1, Math.round(amount / 1000))}K`
+    : `$${(amount / 1e6).toFixed(1)}M`;
+};
 
 const zoneOf = (payroll: number, apronPayroll: number, lines: CapLines): Zone =>
   apronPayroll > lines.secondApron

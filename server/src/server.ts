@@ -1,16 +1,19 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
-import { dailyChallenge } from './daily.ts';
+import { dailyChallenge, seeded } from './daily.ts';
 import { currentLeague } from './data/current-2026-27.ts';
 import { fixTrade } from './fix.ts';
+import type { GmProgress } from './gamePuzzles.ts';
+import { gmHint, gmMission, gmState, replay } from './gm.ts';
 import { higherDeck } from './higher.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { levelOf } from './levels.ts';
 import { createRuleExtractor } from './parse/rules.ts';
-import { blitzTrades, quizHints, quizTrade } from './quiz.ts';
+import { blitzTrades, challengeDate, quizHints, quizTrade } from './quiz.ts';
+import { whoGuess, whoPuzzle } from './who.ts';
 import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
@@ -177,6 +180,106 @@ const server = createServer(async (req, res) => {
       const hints = quizHints(question.result, currentLeague).slice(0, level.hints);
       return send(res, 200, { ...question, level: level.id, hints });
     } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // A player to name from clues: /api/who?level=... sets how well known he is.
+  if (req.method === 'GET' && path === '/api/who') {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      return send(res, 200, whoPuzzle(currentLeague, today, Math.random, askedLevel()));
+    } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // A guess at that player. Body: { playerId, text }, the text being what was said or typed.
+  if (req.method === 'POST' && path === '/api/who/guess') {
+    try {
+      const body = (await readJson(req)) as { playerId?: string; text?: string };
+      if (typeof body?.playerId !== 'string' || typeof body.text !== 'string' || !body.text.trim()) {
+        return send(res, 400, { error: 'Expected { playerId, text }' });
+      }
+      return send(res, 200, whoGuess(currentLeague, body.playerId, body.text.slice(0, 200)));
+    } catch (e) {
+      return send(res, 400, { error: e instanceof Error ? e.message : 'Bad request' });
+    }
+  }
+
+  // The ten trades of a challenge: /api/challenge?level=...&seed=...&day=...
+  // Nothing is stored: the same level, seed and day always deal the same ten, so a
+  // friend given the code plays exactly what the challenger played.
+  if (req.method === 'GET' && path === '/api/challenge') {
+    try {
+      const seed = query.get('seed') ?? '';
+      const day = Number(query.get('day'));
+      if (!/^[0-9a-z]{1,10}$/.test(seed) || !Number.isInteger(day) || day < 0 || day > 20000) {
+        return send(res, 400, { error: 'That challenge code is not one this app made.' });
+      }
+      const level = askedLevel();
+      const trades = blitzTrades(currentLeague, challengeDate(day), seeded(`challenge-${level}-${seed}`), level).map(
+        (proposal) => ({ ...evaluate(proposal, currentLeague, false), reply: '' }),
+      );
+      return send(res, 200, { trades });
+    } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // GM mode. A mission: a team over a payroll line, and how many trades it has to get under it.
+  if (req.method === 'GET' && path === '/api/gm') {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const mission = gmMission(currentLeague, today, Math.random, askedLevel());
+      const state = gmState(currentLeague, {
+        teamId: mission.team.id,
+        line: mission.line,
+        trades: [],
+        locked: mission.locked.map((p) => p.id),
+      });
+      return send(res, 200, { mission, state });
+    } catch (e) {
+      return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // GM mode, the rest. Every request carries the mission's progress: { teamId, line, trades }.
+  // The server keeps nothing between requests; it replays the trades on the real league each time.
+  //   /api/gm/state                  where the team stands now
+  //   /api/gm/hint                   a trade that would help, in words
+  //   /api/gm/talk  + { text, ... }  one conversational turn, checked against the league as the trades left it
+  if (req.method === 'POST' && path.startsWith('/api/gm/')) {
+    try {
+      const body = (await readJson(req)) as {
+        progress?: GmProgress;
+        text?: string;
+        currentProposal?: TradeProposal;
+        pending?: PendingQuestion;
+      };
+      const progress = body?.progress;
+      if (!progress || !currentLeague.teams[progress.teamId] || !Array.isArray(progress.trades) || progress.trades.length > 6) {
+        return send(res, 400, { error: 'Expected { progress: { teamId, line, trades } }' });
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (path === '/api/gm/state') return send(res, 200, gmState(currentLeague, progress));
+      if (path === '/api/gm/hint') return send(res, 200, { hint: gmHint(currentLeague, progress, today) ?? null });
+      if (path === '/api/gm/talk') {
+        if (typeof body.text !== 'string' || !body.text.trim()) {
+          return send(res, 400, { error: 'Expected { text: "what the user said" }' });
+        }
+        usage.turns++;
+        const turn = await handleTurn(
+          { text: body.text, currentProposal: body.currentProposal, pending: body.pending, date: today },
+          replay(currentLeague, progress.trades),
+          rules,
+          escalation,
+        );
+        // The fixes aren't shown in this game, and would be for the league as it really is.
+        return send(res, 200, turn.status === 'validated' ? { ...turn, suggestions: [] } : turn);
+      }
+    } catch (e) {
+      if (e instanceof ExtractionError) return send(res, 422, { error: e.message });
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
     }
   }

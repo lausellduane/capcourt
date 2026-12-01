@@ -23,12 +23,35 @@ export interface DayTally {
   /** Blitz: right and wrong calls, in rounds played to the end. */
   blitzRight: number;
   blitzWrong: number;
+  /** Who is it?: players named, and players given up on. */
+  whoRight: number;
+  whoWrong: number;
+  /** Challenges played against a friend's score: won, lost and tied. */
+  challengeWon: number;
+  challengeLost: number;
+  challengeTied: number;
+  /** Challenges played with no score to beat. */
+  challengeSolo: number;
+  /** GM mode: missions done, and missions lost or given up. */
+  gmWon: number;
+  gmLost: number;
 }
 
 export type Tallied = keyof DayTally;
 
 const STORAGE_KEY = 'trademic.days.v1';
-export const NO_GAMES: DayTally = { legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0, blitzRight: 0, blitzWrong: 0 };
+export const NO_GAMES: DayTally = {
+  legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0, blitzRight: 0,
+  blitzWrong: 0,
+  whoRight: 0,
+  whoWrong: 0,
+  challengeWon: 0,
+  challengeLost: 0,
+  challengeTied: 0,
+  challengeSolo: 0,
+  gmWon: 0,
+  gmLost: 0,
+};
 
 let days: Record<string, DayTally> = {};
 const listeners = new Set<() => void>();

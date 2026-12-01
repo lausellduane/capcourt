@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, ChevronLeft, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X, Zap } from 'lucide-react-native';
+import { ArrowUpDown, Briefcase, ChevronLeft, Swords, UserSearch, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X, Zap } from 'lucide-react-native';
 import { starsFor, today, useDaily } from './daily';
 import type { DayRecord } from './daily';
 import { playedAny, useDays } from './days';
@@ -91,6 +91,26 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
           Icon: Zap,
           name: 'Blitz',
           text: `${count(games.blitzRight ?? 0, 'right')}, ${count(games.blitzWrong ?? 0, 'wrong')}`,
+        },
+        (games.whoRight ?? 0) + (games.whoWrong ?? 0) > 0 && {
+          Icon: UserSearch,
+          name: 'Who is it?',
+          text: `${count(games.whoRight ?? 0, 'named')}, ${count(games.whoWrong ?? 0, 'given up')}`,
+        },
+        (games.challengeWon ?? 0) + (games.challengeLost ?? 0) + (games.challengeTied ?? 0) + (games.challengeSolo ?? 0) > 0 && {
+          Icon: Swords,
+          name: 'Challenges',
+          text:
+            (games.challengeWon ?? 0) + (games.challengeLost ?? 0) + (games.challengeTied ?? 0) > 0
+              ? `${count(games.challengeWon ?? 0, 'won')}, ${count(games.challengeLost ?? 0, 'lost')}${
+                  games.challengeTied ? `, ${count(games.challengeTied, 'tied')}` : ''
+                }${games.challengeSolo ? ` · ${count(games.challengeSolo, 'started')}` : ''}`
+              : count(games.challengeSolo ?? 0, 'started'),
+        },
+        (games.gmWon ?? 0) + (games.gmLost ?? 0) > 0 && {
+          Icon: Briefcase,
+          name: 'GM mode',
+          text: `${count(games.gmWon ?? 0, 'done')}, ${count(games.gmLost ?? 0, 'lost')}`,
         },
         (games.higherRight ?? 0) + (games.higherWrong ?? 0) > 0 && {
           Icon: ArrowUpDown,

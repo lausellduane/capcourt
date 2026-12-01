@@ -17,7 +17,7 @@ const TRIES = 300;
 const MOST_EASY_ANSWERS = 4;
 
 /** The same run of "random" numbers for the same text, every time, on every machine. */
-function seeded(text: string): () => number {
+export function seeded(text: string): () => number {
   let state = 2166136261;
   for (const char of text) state = Math.imul(state ^ char.charCodeAt(0), 16777619) >>> 0;
   return () => {

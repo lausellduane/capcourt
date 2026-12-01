@@ -264,3 +264,6 @@ export const blitzTrades = (
   random: Random = Math.random,
   level: LevelId = 'pro',
 ): TradeProposal[] => BLITZ[level].map((kind) => quizTrade(league, date, random, kind));
+
+/** The day a challenge's trades are dated: `day` days after the start of 2026, so the same code always deals the same trades. */
+export const challengeDate = (day: number) => new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10);

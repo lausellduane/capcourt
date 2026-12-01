@@ -21,8 +21,11 @@ export interface Settings {
   blitzLevel: LevelId;
   fixLevel: LevelId;
   higherLevel: LevelId;
+  whoLevel: LevelId;
+  challengeLevel: LevelId;
+  gmLevel: LevelId;
   /** Which game the Play tab opens on. */
-  game: 'guess' | 'fix' | 'higher' | 'blitz';
+  game: 'guess' | 'fix' | 'higher' | 'blitz' | 'who' | 'challenge' | 'gm';
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';
@@ -31,6 +34,9 @@ const DEFAULTS: Settings = {
   blitzLevel: DEFAULT_LEVEL,
   fixLevel: DEFAULT_LEVEL,
   higherLevel: DEFAULT_LEVEL,
+  whoLevel: DEFAULT_LEVEL,
+  challengeLevel: DEFAULT_LEVEL,
+  gmLevel: DEFAULT_LEVEL,
   game: 'guess',
 };
 

@@ -5,6 +5,8 @@ import { useTheme } from './favorite';
 import { Pop } from './flair';
 import type { LevelId } from '../server/src/levels';
 import { useFixScore } from './fix';
+import { useGmScore } from './gm';
+import { useWhoScore } from './who';
 import { useHigherScore } from './higher';
 import { useQuizScore } from './quiz';
 import { useStats } from './stats';
@@ -130,6 +132,37 @@ export function HigherScoreboard({ level }: { level: LevelId }) {
       bad={score.wrong}
       goodWord="right"
       spoken={`Run of ${score.streak} right. Best ${score.best}. ${score.right} right and ${score.wrong} wrong so far.`}
+    />
+  );
+}
+
+/** The score in Who is it?: players named in a row, and the totals. */
+export function WhoScoreboard({ level }: { level: LevelId }) {
+  const score = useWhoScore(level);
+  return (
+    <ScoreStrip
+      streak={score.streak}
+      best={score.best}
+      good={score.right}
+      bad={score.wrong}
+      goodWord="named"
+      spoken={`Streak ${score.streak} named in a row. Best ${score.best}. ${score.right} named and ${score.wrong} given up so far. ${score.points} points.`}
+    />
+  );
+}
+
+/** The score in GM mode: missions done in a row, and the totals. */
+export function GmScoreboard({ level }: { level: LevelId }) {
+  const score = useGmScore(level);
+  return (
+    <ScoreStrip
+      streak={score.streak}
+      best={score.best}
+      good={score.won}
+      bad={score.lost}
+      goodWord="done"
+      hints={level === 'hof' ? undefined : score.hints}
+      spoken={`Streak ${score.streak} missions in a row. Best ${score.best}. ${score.won} done and ${score.lost} lost so far.`}
     />
   );
 }

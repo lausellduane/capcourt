@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, CircleDollarSign, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
+import { ArrowUpDown, Briefcase, CircleDollarSign, Handshake, Swords, Target, UserSearch, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
 import { useTheme } from './favorite';
 import { PressScale } from './flair';
 import type { Settings } from './settings';
@@ -39,6 +39,38 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: Timer, title: 'The clock', text: 'Each right call scores a point. Each wrong call takes a point back and 3 seconds off the clock, so guessing blind does not pay.' },
       { Icon: Flame, title: 'Levels', text: 'Rookie trades are one player each way and never close. Each level up brings bigger, tighter trades, and keeps its own best.' },
       { Icon: Star, title: 'Afterwards', text: 'When time is up you see your score, your best, and why each trade you missed was legal or not.' },
+    ],
+  },
+  who: {
+    title: 'Who is it?',
+    goal: 'A player is described one clue at a time. Name him in as few clues as you can.',
+    rules: [
+      { Icon: UserSearch, title: 'The clues', text: "They start vague, with where his team sits against the cap, and end with his team and his initials. There are six." },
+      { Icon: Mic, title: 'Name him', text: 'Say or type his name. A wrong name shows the next clue. A name the app does not know, or one that fits several players, costs nothing.' },
+      { Icon: Star, title: 'Points', text: 'Six points for naming him on the first clue, one fewer for each clue after it. Giving up scores nothing and ends your streak.' },
+      { Icon: Flame, title: 'Levels', text: 'Rookie is only the best-paid stars. Each level up adds less well-paid players; Hall of Famer can be anyone on a standard contract.' },
+    ],
+  },
+  challenge: {
+    title: 'Challenge a friend',
+    goal: 'Call ten trades legal or not, then send a friend a code to play the same ten and beat you.',
+    rules: [
+      { Icon: Swords, title: 'Start one', text: 'Pick a level and call ten trades. More right wins; if that is level, the faster time wins.' },
+      { Icon: Handshake, title: 'Send it', text: 'Share gives you a short message with a code in it. Send it however you like: nothing is posted for you.' },
+      { Icon: Target, title: 'Take one on', text: "Type or paste a friend's code and you get exactly the ten trades they had, with their score to beat." },
+      { Icon: Lightbulb, title: 'Afterwards', text: 'You see who won, and why each trade you missed was legal or not. Then send your own result back.' },
+    ],
+  },
+  gm: {
+    title: 'GM mode',
+    goal: 'A team is over a payroll line. Get it under in the trades you are given.',
+    rules: [
+      { Icon: Target, title: 'The mission', text: 'The card names the team, the line to get under, how much there is to cut, and how many trades you have.' },
+      { Icon: Mic, title: 'Propose a trade', text: 'Say or type it, as on the Trade tab. It is checked against the team as your earlier trades have left it.' },
+      { Icon: Handshake, title: 'Make it', text: 'A legal trade can be made. Making it uses one of your trades and changes the roster and payroll; a trade that is not legal costs nothing.' },
+      { Icon: Lock, title: 'Off the table', text: 'Above Rookie the team will not trade its best-paid players: one on Pro, two on All Star, three on Hall of Famer. They carry a lock, and a trade with one in it is refused at no cost.' },
+      { Icon: Briefcase, title: 'Stars', text: 'Three stars for doing it in as few trades as the game found possible. Run out of trades and the mission is lost.' },
+      { Icon: Lightbulb, title: 'Hints and levels', text: 'A hint shows a trade that helps, and is counted. Higher levels start further over with fewer trades; Hall of Famer has no hints.' },
     ],
   },
   higher: {

@@ -7,8 +7,11 @@ import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
 import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
 import { changesBetween, fixTrade, keeps } from '../src/fix.ts';
+import { applyTrade, gmMission, gmState, overLine, replay } from '../src/gm.ts';
 import { higherDeck } from '../src/higher.ts';
-import { blitzTrades, quizHints, quizTrade } from '../src/quiz.ts';
+import { seeded } from '../src/daily.ts';
+import { cluesFor, whoGuess, whoPuzzle } from '../src/who.ts';
+import { blitzTrades, challengeDate, quizHints, quizTrade } from '../src/quiz.ts';
 import { validateTrade } from '../src/engine/validate.ts';
 import { SEASONS } from '../src/seasons.ts';
 import type { TradeProposal } from '../src/types.ts';
@@ -712,4 +715,97 @@ test('each level of the games deals what it says', () => {
     blitzTrades(currentLeague, '2026-11-30', random, level).map((t) => new Set(t.transfers.flatMap((x) => [x.from, x.to])).size);
   assert.ok(teams('rookie').every((n) => n === 2));
   assert.ok(teams('hof').includes(3));
+});
+
+const seededRandom = (start: number) => {
+  let seed = start;
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+};
+
+test('who is it: the clues describe the player, and guesses are judged by name', () => {
+  const random = seededRandom(61);
+  for (const level of ['rookie', 'pro', 'allstar', 'hof'] as const) {
+    const puzzle = whoPuzzle(currentLeague, '2026-11-30', random, level);
+    assert.equal(puzzle.clues.length, 6);
+    const team = Object.values(currentLeague.teams).find((t) => t.roster.some((p) => p.id === puzzle.id))!;
+    assert.equal(puzzle.answer.team, team.name);
+    assert.ok(puzzle.clues[4].includes(team.name));
+    // Nothing before the team clue names him or his team.
+    for (const clue of puzzle.clues.slice(0, 4)) {
+      assert.ok(!clue.includes(team.name) && !clue.includes(puzzle.answer.name), clue);
+    }
+    assert.deepEqual(whoGuess(currentLeague, puzzle.id, puzzle.answer.name), { result: 'right' });
+  }
+  // Rookie keeps to the best paid.
+  assert.ok(whoPuzzle(currentLeague, '2026-11-30', random, 'rookie').answer.salary >= 28_000_000);
+
+  const poeltl = currentLeague.teams.TOR.roster.find((p) => p.id === 'jakob-poeltl')!;
+  assert.equal(whoGuess(currentLeague, poeltl.id, 'I think it is Jakob Poeltl').result === 'right' || whoGuess(currentLeague, poeltl.id, 'Jakob Poeltl').result === 'right', true);
+  assert.equal(whoGuess(currentLeague, poeltl.id, 'Scottie Barnes').result, 'wrong');
+  assert.equal(whoGuess(currentLeague, poeltl.id, 'zzzz qqqq').result, 'unclear');
+  assert.ok(cluesFor(poeltl, currentLeague.teams.TOR, currentLeague, '2026-11-30')[5].includes('J. P.'));
+});
+
+test('a challenge code always deals the same ten trades', () => {
+  const deal = (seed: string) =>
+    blitzTrades(currentLeague, challengeDate(333), seeded(`challenge-pro-${seed}`), 'pro').map((t) => JSON.stringify(t.transfers));
+  assert.deepEqual(deal('k7q2m'), deal('k7q2m'));
+  assert.notDeepEqual(deal('k7q2m'), deal('k7q2n'));
+  assert.equal(deal('k7q2m').length, 10);
+  assert.equal(challengeDate(0), '2026-01-01');
+  assert.equal(challengeDate(333), '2026-11-30');
+});
+
+test('a GM mission can be done, and making its trades changes the league', () => {
+  const random = seededRandom(53);
+  for (const level of ['rookie', 'pro', 'allstar', 'hof'] as const) {
+    const mission = gmMission(currentLeague, '2026-11-30', random, level);
+    const progress = { teamId: mission.team.id, line: mission.line, trades: [] };
+    const start = gmState(currentLeague, progress);
+    assert.equal(start.done, false);
+    assert.ok(start.over > 0);
+    assert.ok(mission.par >= 1 && mission.par <= mission.moves);
+    assert.equal(mission.solution.length, mission.par);
+    // The best paid are off the table, more of them as the levels go up, and the way found leaves them alone.
+    const most = { rookie: 0, pro: 1, allstar: 2, hof: 3 }[level];
+    assert.ok(mission.locked.length <= most);
+    if (level === 'rookie') assert.equal(mission.locked.length, 0);
+    for (const kept of mission.locked) {
+      assert.ok(mission.solution.every((step) => !step.includes(`sends ${kept.name} `)), `${kept.name} stays`);
+    }
+    const withLocks = gmState(currentLeague, { ...progress, locked: mission.locked.map((p) => p.id) });
+    assert.equal(withLocks.roster.filter((p) => p.locked).length, mission.locked.length);
+  }
+
+  // A real trade, made: the players change teams and the payrolls move by the difference.
+  const lal = currentLeague.teams.LAL;
+  const uta = currentLeague.teams.UTA;
+  const out = [...lal.roster].filter((p) => !p.twoWay && !p.noTradeClause).sort((a, b) => b.salary - a.salary);
+  const back = [...uta.roster].filter((p) => !p.twoWay && !p.noTradeClause).sort((a, b) => a.salary - b.salary);
+  const found = out
+    .flatMap((a) => back.filter((b) => b.salary < a.salary).map((b) => ({ a, b })))
+    .map(({ a, b }) => ({
+      a,
+      b,
+      proposal: {
+        transfers: [
+          { from: 'LAL', to: 'UTA', asset: { kind: 'player' as const, playerId: a.id } },
+          { from: 'UTA', to: 'LAL', asset: { kind: 'player' as const, playerId: b.id } },
+        ],
+        date: '2026-11-30',
+      },
+    }))
+    .find(({ proposal }) => validateTrade(proposal, currentLeague).valid);
+  assert.ok(found, 'some legal Lakers-Jazz swap exists');
+  const after = applyTrade(currentLeague, found.proposal, validateTrade(found.proposal, currentLeague));
+  assert.ok(after.teams.UTA.roster.some((p) => p.id === found.a.id));
+  assert.ok(after.teams.LAL.roster.some((p) => p.id === found.b.id));
+  assert.equal(after.teams.LAL.teamSalary, lal.teamSalary - found.a.salary + found.b.salary);
+  assert.equal(overLine(after.teams.LAL, 'tax', after), overLine(lal, 'tax', currentLeague) - found.a.salary + found.b.salary);
+  // The real league is untouched, and replaying gives the same league again.
+  assert.ok(currentLeague.teams.LAL.roster.some((p) => p.id === found.a.id));
+  assert.deepEqual(replay(currentLeague, [found.proposal]).teams.LAL.roster.map((p) => p.id).sort(), after.teams.LAL.roster.map((p) => p.id).sort());
 });

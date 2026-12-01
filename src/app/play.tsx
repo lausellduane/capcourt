@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AccentScroll } from '../AccentScroll';
 import { BlitzGame } from '../BlitzGame';
+import { ChallengeGame } from '../ChallengeGame';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Flame, Heart, Lightbulb, Lock, Skull, XCircle } from 'lucide-react-native';
 import { ZONE_NAME, capBefore, millions } from '../../server/src/capView';
@@ -18,7 +19,9 @@ import { DOCK_SPACE } from '../Dock';
 import { useTheme } from '../favorite';
 import { FixGame } from '../FixGame';
 import { GameSwitch } from '../GameSwitch';
+import { GmGame } from '../GmGame';
 import { HigherGame } from '../HigherGame';
+import { WhoGame } from '../WhoGame';
 import { HowToPlay } from '../HowToPlay';
 import { mark } from '../feedback';
 import { Appear, Aurora, Confetti, Ember, Flash, Pop, PressScale, Reveal, SplitText } from '../flair';
@@ -86,7 +89,22 @@ function BossBar({ health, lives, bossHit, playerHit, wins, losses }: BossBarPro
 /** The Play tab: whichever game was last chosen. */
 export default function PlayScreen() {
   const { game } = useSettings();
-  return game === 'fix' ? <FixGame /> : game === 'higher' ? <HigherGame /> : game === 'blitz' ? <BlitzGame /> : <GuessGame />;
+  switch (game) {
+    case 'blitz':
+      return <BlitzGame />;
+    case 'who':
+      return <WhoGame />;
+    case 'fix':
+      return <FixGame />;
+    case 'challenge':
+      return <ChallengeGame />;
+    case 'higher':
+      return <HigherGame />;
+    case 'gm':
+      return <GmGame />;
+    default:
+      return <GuessGame />;
+  }
 }
 
 function GuessGame() {
