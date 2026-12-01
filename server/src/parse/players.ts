@@ -11,7 +11,7 @@ export type PlayerResolution =
   | { status: 'ambiguous'; candidates: PlayerMatch[] }
   | { status: 'unknown' };
 
-function editDistance(a: string, b: string): number {
+export function editDistance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];

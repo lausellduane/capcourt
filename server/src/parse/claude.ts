@@ -47,14 +47,21 @@ function rosterText(league: League): string {
  */
 export const MODEL = process.env.TRADEMIC_CLAUDE_MODEL || 'claude-haiku-5-5';
 
-export function createClaudeExtractor(client: Anthropic = new Anthropic()): Extractor {
+export interface ClaudeOptions {
+  /** A model other than the one the app uses, for comparing them. */
+  model?: string;
+  /** Told what each request used, for working out what it cost. */
+  onUsage?: (usage: { input: number; output: number; cacheRead: number; cacheWrite: number }) => void;
+}
+
+export function createClaudeExtractor(client: Anthropic = new Anthropic(), options: ClaudeOptions = {}): Extractor {
   return async (text, current, league) => {
     const userText = current?.transfers.length
       ? `Current trade:\n${JSON.stringify(current.transfers)}\n\nThe fan said: ${text}`
       : `The fan said: ${text}`;
 
     const response = await client.beta.messages.parse({
-      model: MODEL,
+      model: options.model ?? MODEL,
       max_tokens: 16000,
       // Low effort: this is extraction, and the fan is waiting on a voice reply.
       output_config: { effort: 'low', format: betaZodOutputFormat(SpokenTradeSchema) },
@@ -64,6 +71,13 @@ export function createClaudeExtractor(client: Anthropic = new Anthropic()): Extr
         { type: 'text', text: rosterText(league), cache_control: { type: 'ephemeral' } },
       ],
       messages: [{ role: 'user', content: userText }],
+    });
+
+    options.onUsage?.({
+      input: response.usage.input_tokens,
+      output: response.usage.output_tokens,
+      cacheRead: response.usage.cache_read_input_tokens ?? 0,
+      cacheWrite: response.usage.cache_creation_input_tokens ?? 0,
     });
 
     if (response.stop_reason === 'refusal') {

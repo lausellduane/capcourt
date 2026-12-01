@@ -1,8 +1,9 @@
 import type { League, TeamId, TradeProposal } from '../types.ts';
 import type { Extractor } from './claude.ts';
 import { ALL_IN_TRADE } from './interpret.ts';
+import { PLAYER_NICKNAMES } from './nicknames.ts';
 import type { SpokenTrade } from './interpret.ts';
-import { resolvePlayer } from './players.ts';
+import { editDistance, resolvePlayer, soundCode } from './players.ts';
 import { normalize, resolveTeam } from './teams.ts';
 
 // A free, offline stand-in for the language model. It understands a fixed set
@@ -41,10 +42,72 @@ const SUBJECT_VERBS = new Set(`${SEND}|${GET}`.split('|'));
 const FILLER =
   /^(?:ok|okay|so|hey|well|um|uh|please|now|what if|how about|what about|can you|could you|i want to|i would like to|id like to|let|lets|say|suppose|imagine|maybe|i think|we should|we could|we|make it)[ ,]+/;
 
+// ---- Words the looser reading knows ----
+//
+// The fixed phrasings above cover how a trade is usually typed. Speech is
+// freer: "ship Jaquez to Detroit and Reed goes the other way". The looser
+// reading below does not match a sentence shape. It accounts for every word:
+// each is a team, part of a player's name, or one of the ordinary words listed
+// here. A word it can't place is asked about, never guessed at, so a sentence
+// it doesn't fully follow becomes a question (or goes to the language model)
+// and not a wrong trade.
+
+/** Words that point at where a player is going, coming from, or being exchanged for. */
+const TO_WORDS = new Set(['to', 'joins', 'join', 'joining']);
+const FROM_WORDS = new Set(['from', 'off']);
+const FOR_WORDS = new Set(['for']);
+const GET_WORDS = new Set(
+  `${GET}|got|landing|acquiring|receiving|take|takes|taking|add|adds|adding|bring|brings|bringing|grab|grabs|grabbing|nab|nabs|snag|snags|welcome|welcomes|pick|picks|picking`.split('|'),
+);
+const SEND_WORDS = new Set(
+  `${SEND}|sent|trading|traded|giving|dealing|dealt|shipping|shipped|moving|moved|flip|flips|flipping|flipped|swap|swaps|swapping|swapped|route|routes|routing|dump|dumps|dumping|unload|unloads|offload|offloads|part|parts|parting|exchange|exchanges|exchanging|package|packages|packaging|redirect|redirects|reroute|reroutes`.split('|'),
+);
+/** Verbs after which "in Detroit" says where a player ends up. */
+const ARRIVE_WORDS = new Set('land lands landing end ends ending wind winds winding up'.split(' '));
+
+/** Ordinary words that say nothing about who goes where. */
+const PLAIN_WORDS = new Set(
+  `a an the and or but so then also too plus while as with of on at by in into over out up down back away off about around
+   i im ive id ill we were weve wed you youre they theyre he hes she it its that thats this these those there theres here heres what whats who how why when where
+   is are was be been being am do does did done have has had get go goes going gone went head heads heading come comes coming
+   would could should can will might may must lets let make makes making made see think thinking thought want wants like love say says mean feel guess know
+   if suppose imagine maybe perhaps please okay ok alright right yeah yes no not just only really actually basically honestly simply kind sort
+   idea thinking thought plan deal trade swap move package return exchange side sides way ways direction other others another each both all same straight even one two three
+   team teams guy guys player players man big wing guard forward center star rookie veteran vet
+   over there well now today hear me out listen look boom done easy simple quick real talk imo
+   their his her my our your him them us me whole thing stuff lot bit
+   ends end winds wind lands land up
+   in turn meanwhile along instead still again first second next finally last
+   themselves himself itself new old young little
+   between across through
+   three-team two-team three team
+   turn turns turned turning around work works working worked finish finishes close closes hands hand out west east
+   hear ya yall folks everybody everyone boys fellas gonna wanna gotta lemme gimme
+   pull pulls trigger happen happens done call calls it em em' him he's shot shots
+   straight clean cleanly fair square swapped swapping places spots jerseys uniforms cities coasts homes
+   way round robin threeway three-way way-trade triangle circle loop piece pieces part parts leg legs final lastly rounding completing complete completes
+   wind winds wound headed bound packing bags town home new club squad roster
+   much many more less than better worse bigger smaller good great nice solid
+   year years season now right after before during
+   name names called heard said saying tell told
+   who which whom whose that's
+   is isn't isnt dont doesnt wont cant
+   very super pretty quite total totally fully entire entirely
+   swaparoo switcheroo flipparoo
+   via through per`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+/** Tacked onto a name; carries no information the roster doesn't have. */
+const SUFFIX_WORDS = new Set(['jr', 'junior', 'sr', 'senior', 'ii', 'iii', 'iv']);
+/** Team abbreviations that are also English words ("was", "den", "min") only count when said as a name. */
+const SPOKEN_ABBREVIATIONS = new Set(['okc', 'gsw', 'nyk', 'nola', 'dc']);
+
 function clean(text: string): string {
   let t = text
     .toLowerCase()
     .replace(/[‘’]/g, "'")
+    .replace(/\b([a-z])\.\s?([a-z])\.(?=\s|,|$)/g, '$1$2 ')
     .replace(/'s\b/g, '')
     .replace(/'/g, '')
     .replace(/(\d),(?=\d{3})/g, '$1')
@@ -175,14 +238,88 @@ export function createRuleExtractor(): Extractor {
 }
 
 function extract(text: string, current: TradeProposal | undefined, league: League): Transfer[] {
+  const everyone = Object.values(league.teams).flatMap((team) =>
+    team.roster.map((player) => ({
+      teamId: team.id,
+      player,
+      words: normalize(player.name)
+        .split(' ')
+        .filter((w) => !SUFFIX_WORDS.has(w)),
+    })),
+  );
+  type Known = (typeof everyone)[number];
+  /** Whether `said` are words of `name`, in order: "trey murphy" and "murphy" both are of "trey murphy". */
+  const within = (said: string[], name: string[], same: (a: string, b: string) => boolean) => {
+    let at = 0;
+    for (const word of said) {
+      while (at < name.length && !same(word, name[at])) at++;
+      if (at++ >= name.length) return false;
+    }
+    return true;
+  };
+  const exactly = (a: string, b: string) => a === b;
+  /** "cam" for Cameron, "nic" for Nicolas. */
+  const shortFor = (a: string, b: string) => a === b || (a.length >= 3 && b.startsWith(a));
+  const soundsLike = (a: string, b: string) =>
+    a === b ||
+    editDistance(a, b) <= Math.max(1, Math.floor(Math.max(a.length, b.length) / 4)) ||
+    (soundCode(a).length >= 3 && soundCode(a) === soundCode(b));
+  /** A name as its words, without "Jr." and the like. */
+  const wordsOf = (name: string) =>
+    normalize(name)
+      .split(' ')
+      .filter((w) => w && !SUFFIX_WORDS.has(w));
+  /** The player a nickname stands for, if he is in the league. */
+  const nicknamed = (said: string[]): Known | undefined => {
+    const id = PLAYER_NICKNAMES[said.join(' ').replace(/^the /, '')];
+    return id ? everyone.find((m) => m.player.id === id) : undefined;
+  };
+  /** Players the words spell exactly: part of the name in order, a nickname from the data, or initials. */
+  const exact = (said: string[]): Known[] => {
+    const key = said.join(' ').replace(/^the /, '');
+    const nick = nicknamed(said);
+    if (nick) return [nick];
+    return everyone.filter(
+      (m) =>
+        within(said, m.words, exactly) ||
+        (m.player.aliases ?? []).some((alias) => normalize(alias).replace(/^the /, '') === key) ||
+        (said.length === 1 && said[0].length >= 2 && said[0].length <= 4 && m.words.map((w) => w[0]).join('') === said[0]),
+    );
+  };
+  /** A first name cut short with the rest as written: "Cam Johnson". Two words or more, so "book" isn't Booker. */
+  const shortened = (said: string[]): Known[] => (said.length >= 2 ? everyone.filter((m) => within(said, m.words, shortFor)) : []);
+  /** Players whose whole name is, word for word, close to what was heard. */
+  const heardAs = (said: string[]): Known[] =>
+    said.length >= 2 ? everyone.filter((m) => said.length === m.words.length && said.every((word, i) => soundsLike(word, m.words[i]))) : [];
+
   /** Finds a named player, or asks. */
   const find = (name: string, team?: TeamId) => {
+    const said = wordsOf(name);
+    const onTeam = (list: Known[]) => {
+      const here = team ? list.filter((m) => m.teamId === team) : [];
+      return here.length > 0 ? here : list;
+    };
+    const nick = nicknamed(said);
+    if (nick) return nick;
+    // A shortened first name is settled before the looser matching below can take it for someone else.
+    const short = onTeam(shortened(said));
+    if (short.length === 1 && exact(said).length === 0) return short[0];
+
     const found = resolvePlayer(name, league, team);
     if (found.status === 'unknown') {
       throw new Unclear(`I couldn't find a player called "${name}". Who did you mean?`, name);
     }
     if (found.status === 'ambiguous') {
       throw new Unclear(`Did you mean ${found.candidates.map((c) => c.player.name).join(' or ')}?`);
+    }
+    // Heard, not spelled: if it is as close to another player's name, it could be either. "Jaylen Williams"
+    // with Jalen and Jaylin on one team is a question, not a guess.
+    const spelled = exact(said).some((m) => m.player.id === found.match.player.id);
+    if (!spelled && said.length >= 2) {
+      const alike = onTeam(heardAs(said));
+      if (alike.length > 1 && alike.some((m) => m.player.id === found.match.player.id)) {
+        throw new Unclear(`Did you mean ${alike.map((m) => m.player.name).join(' or ')}?`);
+      }
     }
     return found.match;
   };
@@ -207,7 +344,7 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
   const splitRun = (name: string, team?: TeamId): string[] => {
     const known = (n: string) => resolvePlayer(n, league, team).status !== 'unknown';
     const words = name.split(' ');
-    if (words.length < 2 || known(name)) return [name];
+    if (words.length < 2 || known(name) || nicknamed(wordsOf(name)) || shortened(wordsOf(name)).length > 0) return [name];
     // A lone word must be spelled as part of a real name and point at exactly one player:
     // "John" could be anyone, and a near-miss of one word is too easy to hit by accident.
     const spelled = (word: string) =>
@@ -336,6 +473,275 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     return clauses.flatMap(parseClause);
   };
 
+  /**
+   * The looser reading (see the note by the word lists above). Players only:
+   * a pick or cash has no roster to say whose it is, so those sentences keep
+   * to the fixed phrasings.
+   */
+  /** Stands for "LA" said alone, until the rest of the sentence says Lakers or Clippers. */
+  const LA = 'LA?';
+  const loose = (t: string): Transfer[] => {
+    if (/\b(?:picks?|first|1st|firsts|seconds?|2nd|rounder|cash|dollars?)\b|\$/.test(t)) throw new Unclear(HELP);
+    const words = t
+      .replace(/\.(?!\d)|;/g, ' | ')
+      .split(/\s+/)
+      .map((w) => (w === '|' || w === ',' ? w : normalize(w)))
+      .filter(Boolean);
+
+    type Item =
+      | { kind: 'team'; id: TeamId }
+      | { kind: 'name'; text: string }
+      | { kind: 'word'; text: string }
+      | { kind: 'break' };
+    const items: Item[] = [];
+    for (let i = 0; i < words.length; ) {
+      if (words[i] === '|') {
+        items.push({ kind: 'break' });
+        i++;
+        continue;
+      }
+      // A comma ends a run of names ("Durant, Green") without ending the thought.
+      if (words[i] === ',') {
+        items.push({ kind: 'word', text: ',' });
+        i++;
+        continue;
+      }
+      // The longest run of words that names a team: "golden state warriors", "new orleans", "bucks".
+      let team: { id: TeamId; length: number } | undefined;
+      for (let n = Math.min(3, words.length - i); n >= 1 && !team; n--) {
+        const chunk = words.slice(i, i + n);
+        if (chunk.includes('|') || chunk.includes(',')) continue;
+        const text = chunk.join(' ');
+        const id = resolveTeam(text);
+        const abbreviation = n === 1 && text.length <= 3;
+        if (id && (!abbreviation || SPOKEN_ABBREVIATIONS.has(text))) team = { id, length: n };
+      }
+      if (team && team.length === 1 && exact([words[i]]).length > 0) {
+        // A word that is a team and a player both, like Washington: a player when he is the one going somewhere.
+        // After "to" or "from" it is the place; otherwise he is the one being sent.
+        const previous = words[i - 1] === 'the' ? (words[i - 2] ?? '') : (words[i - 1] ?? '');
+        const next = words[i + 1] ?? '';
+        const place = TO_WORDS.has(previous) || FROM_WORDS.has(previous) || previous === 'in';
+        if (!place && (TO_WORDS.has(next) || FOR_WORDS.has(next) || ['goes', 'heads', 'lands', 'ends', 'and', ','].includes(next))) team = undefined;
+      }
+      if (team) {
+        items.push({ kind: 'team', id: team.id });
+        i += team.length;
+        continue;
+      }
+      // "LA" and "Los Angeles" alone are two teams; which one is settled below.
+      if (words[i] === 'la' || (words[i] === 'los' && words[i + 1] === 'angeles')) {
+        items.push({ kind: 'team', id: LA });
+        i += words[i] === 'la' ? 1 : 2;
+        continue;
+      }
+      const word = words[i++];
+      if (SUFFIX_WORDS.has(word)) continue;
+      const known =
+        TO_WORDS.has(word) || FROM_WORDS.has(word) || FOR_WORDS.has(word) || GET_WORDS.has(word) || SEND_WORDS.has(word) || PLAIN_WORDS.has(word);
+      const last = items[items.length - 1];
+      if (known) items.push({ kind: 'word', text: word });
+      else if (last?.kind === 'name') last.text += ` ${word}`;
+      else items.push({ kind: 'name', text: word });
+    }
+
+    const cue = items.some(
+      (item) => item.kind === 'word' && (TO_WORDS.has(item.text) || FOR_WORDS.has(item.text) || GET_WORDS.has(item.text) || SEND_WORDS.has(item.text)),
+    );
+    if (!cue) throw new Unclear(HELP);
+
+    // ---- Who is meant by each run of name words ----
+    //
+    // Stricter than the name slots of the fixed phrasings, because here a word is only taken
+    // for a name by being nothing else. One unknown word is a player only if it is exactly part
+    // of his name (or his nickname or initials): "turns" must not become Terance. Two or more
+    // may be a shortened or misheard full name, if only one player fits.
+    const namesIn = (run: string): string[] => {
+      const said = wordsOf(run);
+      // A run that is one player as it stands is not cut up: "nic batum" is not Nic Claxton and Batum.
+      if (exact(said).length > 0 || shortened(said).length > 0 || heardAs(said).length > 0) return [run];
+      return splitRun(run);
+    };
+    const names = items.flatMap((item) => (item.kind === 'name' ? namesIn(item.text) : []));
+
+    // The teams the sentence is about: the ones it names, and those of players it names beyond doubt.
+    const mentioned = new Set<TeamId>(items.flatMap((item) => (item.kind === 'team' && item.id !== LA ? [item.id] : [])));
+    const about = new Set<TeamId>(mentioned);
+    for (const name of names) {
+      const only = exact(wordsOf(name));
+      if (only.length === 1) about.add(only[0].teamId);
+    }
+    // "LA" is whichever of the two the sentence is otherwise about, if it is about only one.
+    if (items.some((item) => item.kind === 'team' && item.id === LA)) {
+      const which = (['LAL', 'LAC'] as TeamId[]).filter((id) => about.has(id));
+      if (which.length !== 1) throw new Unclear('Did you mean the Lakers or the Clippers?');
+      for (const item of items) if (item.kind === 'team' && item.id === LA) item.id = which[0];
+      mentioned.add(which[0]);
+    }
+
+    const settle = (name: string): { id: string; team: TeamId } => {
+      const said = wordsOf(name);
+      const unknown = () => new Unclear(`I couldn't find a player called "${name}". Who did you mean?`, name);
+      const which = (among: Known[]) => new Unclear(`Did you mean ${among.map((c) => c.player.name).join(' or ')}?`);
+      const chosen = (m: Known) => ({ id: m.player.id, team: m.teamId });
+
+      for (const candidates of [exact(said), shortened(said)]) {
+        if (candidates.length === 0) continue;
+        if (candidates.length === 1) return chosen(candidates[0]);
+        // A name several players share: the one on a team this sentence is about.
+        const here = candidates.filter((c) => about.has(c.teamId));
+        if (here.length === 1) return chosen(here[0]);
+        if (here.length > 1) throw which(here);
+        // None of them is: the one fans mean by that name alone, if there is such a one.
+        const famous = resolvePlayer(name, league);
+        const pick = famous.status === 'found' ? candidates.find((c) => c.player.id === famous.match.player.id) : undefined;
+        if (pick) return chosen(pick);
+        throw which(candidates);
+      }
+
+      // A misheard full name: every word close to its counterpart, and only one player it could be.
+      const close = heardAs(said);
+      if (close.length === 1) return chosen(close[0]);
+      if (close.length > 1) {
+        const here = close.filter((c) => about.has(c.teamId));
+        throw which(here.length > 1 ? here : close);
+      }
+      throw unknown();
+    };
+
+    interface Moving {
+      id: string;
+      team: TeamId;
+      to?: TeamId;
+    }
+    const moving: Moving[] = [];
+    /** Players named but not yet given somewhere to go. */
+    let waiting: Moving[] = [];
+    /** The team a "<team> gets" is filling, and the team a "<team> sends" is emptying. */
+    let receiver: TeamId | undefined;
+    let sender: TeamId | undefined;
+    let from: TeamId | undefined;
+    /** After "for": where what comes back goes, when the sentence has said. */
+    let returning = false;
+    /** The team the players last sent somewhere came from: what is given "for" them goes back there. */
+    let lastOrigin: TeamId | undefined;
+
+    const place = (player: Moving, to: TeamId | undefined) => {
+      // Nobody is traded to the team he is already on: that wasn't what was meant, so he waits for a clearer word.
+      if (to && to !== player.team) player.to = to;
+      else waiting.push(player);
+    };
+    const meet = (found: { id: string; team: TeamId }) => {
+      const before = moving.find((m) => m.id === found.id);
+      if (before) return; // Named twice: the first mention stands.
+      const player: Moving = { ...found };
+      moving.push(player);
+      if (returning) place(player, sender ?? from ?? lastOrigin);
+      else place(player, receiver);
+    };
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.kind === 'break') {
+        receiver = sender = from = undefined;
+        returning = false;
+        continue;
+      }
+      if (item.kind === 'name') {
+        for (const name of namesIn(item.text)) meet(settle(name));
+        continue;
+      }
+      if (item.kind === 'team') {
+        // What the team is doing in the sentence is told by the words around it.
+        let before = i - 1;
+        while (before >= 0 && items[before].kind === 'word' && (items[before] as { text: string }).text === 'the') before--;
+        const lead = before >= 0 && items[before].kind === 'word' ? (items[before] as { text: string }).text : '';
+        const arriving = lead === 'in' && items.slice(Math.max(0, before - 3), before).some((x) => x.kind === 'word' && ARRIVE_WORDS.has(x.text));
+        if (TO_WORDS.has(lead) || arriving) {
+          const group = waiting;
+          waiting = [];
+          if (new Set(group.map((p) => p.team)).size > 1) {
+            throw new Unclear('Those players are on different teams. Tell me which team sends what.');
+          }
+          for (const player of group) place(player, item.id);
+          const origins = new Set(group.filter((p) => p.to).map((p) => p.team));
+          if (origins.size === 1) lastOrigin = [...origins][0];
+          if (!returning) receiver = undefined;
+          continue;
+        }
+        if (FROM_WORDS.has(lead)) {
+          from = item.id;
+          continue;
+        }
+        // "<team> gets" and "<team> sends": the verb within a word or two after the name.
+        const after = items.slice(i + 1, i + 4);
+        const verb = after.find((x) => x.kind !== 'word' || GET_WORDS.has(x.text) || SEND_WORDS.has(x.text));
+        if (verb?.kind === 'word' && GET_WORDS.has(verb.text)) {
+          receiver = item.id;
+          sender = from = undefined;
+          returning = false;
+        } else if (verb?.kind === 'word' && SEND_WORDS.has(verb.text)) {
+          sender = item.id;
+          receiver = from = undefined;
+          returning = false;
+        }
+        continue;
+      }
+      // A plain word.
+      if (FOR_WORDS.has(item.text)) {
+        // What follows is the other side of the exchange.
+        const origins = new Set(moving.filter((p) => p.to).map((p) => p.team));
+        if (!lastOrigin && origins.size === 1) lastOrigin = [...origins][0];
+        returning = true;
+        receiver = undefined;
+      } else if (GET_WORDS.has(item.text) && sender && !receiver) {
+        // "The Lakers send X to Utah and get Y": the team that was sending is now receiving.
+        const previous = items[i - 1];
+        if (previous?.kind !== 'name') {
+          receiver = sender;
+          returning = false;
+        }
+      }
+    }
+
+    if (moving.length === 0) throw new Unclear(HELP);
+    // With two teams in the trade, a player with nowhere said to go is going to the other one.
+    const teams = new Set<TeamId>([...mentioned, ...moving.flatMap((m) => (m.to ? [m.team, m.to] : [m.team]))]);
+    for (const player of moving) {
+      if (player.to) continue;
+      const others = [...teams].filter((team) => team !== player.team);
+      if (others.length !== 1) {
+        const name = league.teams[player.team]?.roster.find((p) => p.id === player.id)?.name ?? player.id;
+        throw new Unclear(`Which team is ${name} going to?`);
+      }
+      player.to = others[0];
+    }
+    return moving.map((m) => transfer({ kind: 'player', name: m.id }, m.team, m.to!));
+  };
+
+  /**
+   * A trade said from scratch. The looser reading goes first: it answers only when it has placed every
+   * word, so what it returns can be trusted. When it is in doubt about who or where, that doubt is the
+   * question. When it meets a word it doesn't know, or the trade has picks or cash in it, the fixed
+   * phrasings have their say, as they always did.
+   */
+  const fresh = (t: string): Transfer[] => {
+    let doubt: Unclear;
+    try {
+      return loose(t);
+    } catch (e) {
+      if (!(e instanceof Unclear)) throw e;
+      doubt = e;
+    }
+    if (doubt.message !== HELP && !doubt.unknown) throw doubt;
+    try {
+      return parseAll(t);
+    } catch (e) {
+      if (!(e instanceof Unclear)) throw e;
+      throw e.message === HELP && doubt.message !== HELP ? doubt : e;
+    }
+  };
+
   const base: Transfer[] = (current?.transfers ?? []).map((t) => ({
     from: t.from,
     to: t.to,
@@ -348,7 +754,7 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
   }));
   // Nothing but "he consents": the trade itself is unchanged.
   if (!text && base.length > 0) return base;
-  if (base.length === 0) return parseAll(text);
+  if (base.length === 0) return fresh(text);
 
   // ---- Edits to the current trade ----
 
@@ -414,5 +820,5 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
   if (m) return [...base, ...parseAll(m[1])];
 
   // Anything else is a fresh trade.
-  return parseAll(text);
+  return fresh(text);
 }

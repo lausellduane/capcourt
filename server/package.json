@@ -7,7 +7,9 @@
     "start": "node --watch --env-file-if-exists=.env.local src/server.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p .",
-    "update-league": "node scripts/update-league.mjs"
+    "update-league": "node scripts/update-league.mjs",
+    "eval:corpus": "node --env-file-if-exists=.env.local eval/make-corpus.ts",
+    "eval:run": "node --env-file-if-exists=.env.local eval/run-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
