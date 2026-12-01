@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
+import { BoardError, openBoard } from './board.ts';
 import { dailyChallenge, seeded } from './daily.ts';
 import { currentLeague } from './data/current-2026-27.ts';
 import { fixTrade } from './fix.ts';
@@ -18,6 +20,11 @@ import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
+
+// The leaderboard's file. TRADEMIC_DATA_DIR moves it, for a host that keeps data somewhere of its own.
+const board = openBoard(
+  `${process.env.TRADEMIC_DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url))}/leaderboard.db`,
+);
 const MAX_BODY = 1_000_000;
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -181,6 +188,33 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { ...question, level: level.id, hints });
     } catch (e) {
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });
+    }
+  }
+
+  // The leaderboards. A player is the random id their app made up, plus a name they chose.
+  //   GET  /api/board?board=...&level=...&date=...&player=...   a board's best, and where that player stands
+  //   POST /api/board/join    { player, name }                  join, or change name
+  //   POST /api/board/leave   { player }                        leave: the name and every score are deleted
+  //   POST /api/board/score   { player, board, level, value }   a best the app reports
+  //   POST /api/board/daily   { player, date, proposal, tries } a day's challenge solved; the trade is checked here
+  if (path === '/api/board' || path.startsWith('/api/board/')) {
+    try {
+      if (req.method === 'GET' && path === '/api/board') {
+        return send(res, 200, board.view(query.get('board'), query.get('level'), query.get('date'), query.get('player')));
+      }
+      if (req.method === 'POST') {
+        const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
+        if (path === '/api/board/join') return send(res, 200, board.join(body.player, body.name));
+        if (path === '/api/board/leave') return send(res, 200, (board.leave(body.player), { left: true }));
+        if (path === '/api/board/score') return send(res, 200, board.report(body.player, body.board, body.level, body.value));
+        if (path === '/api/board/daily') {
+          return send(res, 200, board.solveDaily(body.player, body.date, body.proposal, body.tries, currentLeague));
+        }
+      }
+    } catch (e) {
+      if (e instanceof BoardError) return send(res, 400, { error: e.message });
+      console.error(`Leaderboard failed: ${e instanceof Error ? e.message : String(e)}`);
+      return send(res, 500, { error: 'The leaderboard is not available.' });
     }
   }
 

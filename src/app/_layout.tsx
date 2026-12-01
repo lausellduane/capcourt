@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
-import { Bookmark, Gamepad2, Mic, Settings } from 'lucide-react-native';
+import { Bookmark, Gamepad2, Mic, Settings, Trophy } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -78,6 +78,10 @@ export default function RootLayout() {
         <Tabs.Screen
           name="saved"
           options={{ title: 'Saved', tabBarIcon: ({ color, size }) => <Bookmark color={color} size={size} /> }}
+        />
+        <Tabs.Screen
+          name="ranks"
+          options={{ title: 'Ranks', tabBarIcon: ({ color, size }) => <Trophy color={color} size={size} /> }}
         />
         <Tabs.Screen
           name="settings"

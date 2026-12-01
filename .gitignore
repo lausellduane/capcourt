@@ -9,3 +9,6 @@ expo-env.d.ts
 
 # Machine-specific settings
 .env*.local
+
+# The leaderboard's database: players' names and scores, not for the repository
+server/data/

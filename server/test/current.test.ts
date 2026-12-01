@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BoardError, openBoard } from '../src/board.ts';
 import { currentLeague } from '../src/data/current-2026-27.ts';
 import type { Extractor } from '../src/parse/claude.ts';
 import { handleTurn } from '../src/parse/converse.ts';
@@ -808,4 +809,82 @@ test('a GM mission can be done, and making its trades changes the league', () =>
   // The real league is untouched, and replaying gives the same league again.
   assert.ok(currentLeague.teams.LAL.roster.some((p) => p.id === found.a.id));
   assert.deepEqual(replay(currentLeague, [found.proposal]).teams.LAL.roster.map((p) => p.id).sort(), after.teams.LAL.roster.map((p) => p.id).sort());
+});
+
+test('the leaderboard keeps each player\'s best, ranks them, and forgets a player who leaves', () => {
+  const board = openBoard(':memory:');
+  const ann = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
+  const bob = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
+  const cal = 'cccccccc-3333-4333-8333-cccccccccccc';
+
+  // Nothing counts before joining, and a name has to be a name.
+  assert.throws(() => board.report(ann, 'blitz', 'pro', 9), BoardError);
+  assert.throws(() => board.join(ann, 'x'), BoardError);
+  assert.throws(() => board.join(ann, '<script>'), BoardError);
+  assert.throws(() => board.join('short', 'Ann'), BoardError);
+  assert.deepEqual(board.join(ann, '  Ann   B  '), { name: 'Ann B' });
+  board.join(bob, 'Bob');
+  board.join(cal, 'Cal');
+
+  // The best is kept; a lower score later changes nothing.
+  assert.deepEqual(board.report(ann, 'blitz', 'pro', 9), { kept: true });
+  assert.deepEqual(board.report(ann, 'blitz', 'pro', 7), { kept: false });
+  assert.deepEqual(board.report(ann, 'blitz', 'pro', 12), { kept: true });
+  board.report(bob, 'blitz', 'pro', 12);
+  board.report(cal, 'blitz', 'pro', 4);
+  // Each level is its own board.
+  board.report(cal, 'blitz', 'hof', 3);
+
+  const pro = board.view('blitz', 'pro', null, cal);
+  assert.equal(pro.players, 3);
+  assert.deepEqual(
+    pro.top.map((row) => [row.rank, row.name, row.value, row.you]),
+    [
+      [1, 'Ann B', 12, false],
+      [1, 'Bob', 12, false],
+      [3, 'Cal', 4, true],
+    ],
+  );
+  assert.equal(JSON.stringify(pro).includes(ann), false, 'ids never leave the server');
+  assert.equal(board.view('blitz', 'hof', null).top.length, 1);
+
+  // Scores no game could give, and boards that don't exist, are refused.
+  assert.throws(() => board.report(ann, 'blitz', 'pro', 61), BoardError);
+  assert.throws(() => board.report(ann, 'blitz', 'pro', 2.5), BoardError);
+  assert.throws(() => board.report(ann, 'blitz', 'legend', 5), BoardError);
+  assert.throws(() => board.report(ann, 'nonsense', 'pro', 5), BoardError);
+  assert.throws(() => board.report(ann, 'dailySolved', null, 50), BoardError, 'days solved is counted here, not reported');
+
+  // A new name shows at once; leaving removes the player everywhere.
+  board.join(bob, 'Bobby');
+  assert.ok(board.view('blitz', 'pro', null).top.some((row) => row.name === 'Bobby'));
+  board.leave(ann);
+  assert.deepEqual(board.view('blitz', 'pro', null).top.map((row) => row.name), ['Bobby', 'Cal']);
+  assert.throws(() => board.report(ann, 'blitz', 'pro', 20), BoardError);
+  board.close();
+});
+
+test('a daily challenge reaches the leaderboard only with a trade that solves it', () => {
+  const board = openBoard(':memory:');
+  const ann = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
+  const bob = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
+  board.join(ann, 'Ann');
+  board.join(bob, 'Bob');
+  const today = new Date().toISOString().slice(0, 10);
+  const { challenge, answer } = dailyChallenge(currentLeague, today);
+
+  // A trade that doesn't do what the day asks, or one from another day, is refused.
+  const other = { transfers: answer.transfers.filter((t) => !(t.asset.kind === 'player' && t.asset.playerId === challenge.player.id)), date: today };
+  assert.throws(() => board.solveDaily(ann, today, other, 1, currentLeague), BoardError);
+  assert.throws(() => board.solveDaily(ann, '2020-01-01', answer, 1, currentLeague), BoardError);
+  assert.throws(() => board.solveDaily(ann, today, answer, 0, currentLeague), BoardError);
+
+  assert.deepEqual(board.solveDaily(ann, today, answer, 3, currentLeague), { kept: true });
+  assert.deepEqual(board.solveDaily(bob, today, answer, 1, currentLeague), { kept: true });
+  // Fewer tries is better, and solving the same day again doesn't count twice.
+  board.solveDaily(ann, today, answer, 5, currentLeague);
+  const day = board.view('daily', null, today, ann);
+  assert.deepEqual(day.top.map((row) => [row.rank, row.name, row.value]), [[1, 'Bob', 1], [2, 'Ann', 3]]);
+  assert.deepEqual(board.view('dailySolved', null, null).top.map((row) => [row.name, row.value]).sort(), [['Ann', 1], ['Bob', 1]]);
+  board.close();
 });

@@ -1,5 +1,6 @@
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TradeProposal } from './api';
+import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
 import type { LevelId } from './levelScores';
@@ -50,6 +51,7 @@ export function recordFix(level: LevelId, tries: number, changes = 1, peeked = f
     unaided: score.unaided + (peeked ? 0 : 1),
   });
   tally('fixed');
+  if (streak > score.best) report('fix', level, streak);
   return streak;
 }
 
@@ -62,6 +64,9 @@ export const recordGiveUp = (level: LevelId) => {
   store.set(level, { ...score, gaveUp: score.gaveUp + 1, streak: 0 });
   tally('gaveUp');
 };
+
+/** The longest streak at a level, for the leaderboard. */
+export const fixBest = (level: LevelId) => store.get(level).best;
 
 export const resetFix = () => {
   store.reset();

@@ -1,3 +1,4 @@
+import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
 import type { LevelId } from './levelScores';
@@ -33,6 +34,7 @@ export function recordMission(level: LevelId, trades: number, par: number): numb
     stars: score.stars + gmStars(trades, par),
   });
   tally('gmWon');
+  if (streak > score.best) report('gm', level, streak);
   return streak;
 }
 
@@ -44,6 +46,9 @@ export function recordMissionLost(level: LevelId): void {
 }
 
 export const recordGmHint = (level: LevelId) => store.set(level, { ...store.get(level), hints: store.get(level).hints + 1 });
+
+/** The longest streak at a level, for the leaderboard. */
+export const gmBest = (level: LevelId) => store.get(level).best;
 
 export const resetGm = () => {
   store.reset();

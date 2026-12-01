@@ -1,3 +1,4 @@
+import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
 import type { LevelId } from './levelScores';
@@ -38,8 +39,12 @@ export function recordBlitz(level: LevelId, right: number, wrong: number): boole
   });
   tally('blitzRight', right);
   tally('blitzWrong', wrong);
+  if (record) report('blitz', level, points);
   return record;
 }
+
+/** The most points in a round at a level, for the leaderboard. */
+export const blitzBest = (level: LevelId) => store.get(level).best;
 
 export const resetBlitz = () => {
   store.reset();

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { BoardView } from '../server/src/boardTypes';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { GmMission, GmProgress, GmState, WhoGuess, WhoPuzzle } from '../server/src/gamePuzzles';
 import type { HigherPlayer } from '../server/src/higher';
@@ -122,3 +123,17 @@ export const gmHint = async (progress: GmProgress) => (await post<{ hint: string
 /** One turn of talking through a trade, checked against the league as the mission's trades have left it. */
 export const gmTalk = (progress: GmProgress, text: string, currentProposal?: TradeProposal, pending?: PendingQuestion) =>
   post<TurnResult>('/api/gm/talk', { progress, text, currentProposal, pending });
+
+// ---- Leaderboards. `player` is the random id this device made up; see board.ts. ----
+
+export const boardJoin = (player: string, name: string) => post<{ name: string }>('/api/board/join', { player, name });
+export const boardLeave = (player: string) => post<{ left: boolean }>('/api/board/leave', { player });
+export const boardScore = (player: string, board: string, level: string | null, value: number) =>
+  post<{ kept: boolean }>('/api/board/score', { player, board, level, value });
+export const boardDaily = (player: string, date: string, proposal: TradeProposal, tries: number) =>
+  post<{ kept: boolean }>('/api/board/daily', { player, date, proposal, tries });
+/** A board's best. `player` may be empty; with it, the server marks that player's own row. */
+export const boardView = (board: string, level: string | null, date: string | null, player: string) =>
+  post<BoardView>(
+    `/api/board?board=${board}${level ? `&level=${level}` : ''}${date ? `&date=${date}` : ''}${player ? `&player=${player}` : ''}`,
+  );

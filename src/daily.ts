@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { DailyChallenge } from '../server/src/dailyChallenge';
 import { API_URL } from './api';
 import type { TradeProposal } from './api';
+import { reportDaily } from './board';
 import { keyOf } from './saved';
 
 export type { DailyChallenge };
@@ -161,6 +162,7 @@ export function recordDailyTry(proposal: TradeProposal, valid: boolean): boolean
     solved: state.solved + 1,
     cheers: state.cheers + 1,
   });
+  reportDaily(challenge.date, proposal, tries);
   return true;
 }
 

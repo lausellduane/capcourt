@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
+import { report } from './board';
 import { clearTallies, tally } from './days';
 
 /** The score in the guessing game at one level. Stored on the device only. */
@@ -73,6 +74,7 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
     best: Math.max(score.best, streak),
   });
   tally(correct ? 'right' : 'wrong');
+  if (streak > score.best) report('guess', level, streak);
   return streak;
 }
 
@@ -83,6 +85,9 @@ export const recordFight = (level: LevelId, won: boolean) =>
     wins: scores[level].wins + (won ? 1 : 0),
     losses: scores[level].losses + (won ? 0 : 1),
   });
+
+/** The longest streak at a level, for the leaderboard. */
+export const quizBest = (level: LevelId) => scores[level].best;
 
 export const resetQuiz = () => {
   changed(blank());

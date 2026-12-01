@@ -1,3 +1,4 @@
+import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
 import type { LevelId } from './levelScores';
@@ -29,8 +30,12 @@ export function recordHigher(level: LevelId, correct: boolean): number {
     runs: score.runs + (correct ? 0 : 1),
   });
   tally(correct ? 'higherRight' : 'higherWrong');
+  if (streak > score.best) report('higher', level, streak);
   return streak;
 }
+
+/** The longest run at a level, for the leaderboard. */
+export const higherBest = (level: LevelId) => store.get(level).best;
 
 export const resetHigher = () => {
   store.reset();
