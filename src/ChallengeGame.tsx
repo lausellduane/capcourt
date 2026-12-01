@@ -19,6 +19,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowRight, CheckCircle2, Share2, Swords, Timer, Trophy, XCircle } from 'lucide-react-native';
 import { LEVELS } from '../server/src/levels';
 import { AccentScroll } from './AccentScroll';
+import { track } from './analytics';
 import { challengeTrades } from './api';
 import type { Evaluation } from './api';
 import {
@@ -161,6 +162,8 @@ export function ChallengeGame() {
   const levelName = LEVELS.find((option) => option.id === challenge?.level)?.name ?? '';
 
   const share = async () => {
+    // That the share menu was opened, not what was shared or with whom.
+    track('challenge_share_opened', { answering: Boolean(challenge?.toBeat) });
     const message = [
       `TradeMic challenge (${levelName}): I called ${right} of ${trades.length} trades right in ${clock(seconds)}.`,
       `Play the same ten and beat me. Code: ${code}`,

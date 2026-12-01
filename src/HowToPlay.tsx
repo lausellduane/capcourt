@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowUpDown, Briefcase, CircleDollarSign, Handshake, Swords, Target, UserSearch, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
+import { track } from './analytics';
 import { useTheme } from './favorite';
 import { PressScale } from './flair';
 import type { Settings } from './settings';
@@ -127,7 +128,10 @@ export function HowToPlay({ game }: { game: Game }) {
     <>
       <TouchableOpacity
         style={styles.button}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          track('rules_opened', { game });
+          setOpen(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`How to play ${title}`}
         hitSlop={6}

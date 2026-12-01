@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { DailyChallenge } from '../server/src/dailyChallenge';
 import { API_URL } from './api';
 import type { TradeProposal } from './api';
+import { track } from './analytics';
 import { reportDaily } from './board';
 import { keyOf } from './saved';
 
@@ -148,6 +149,7 @@ export function recordDailyTry(proposal: TradeProposal, valid: boolean): boolean
       tried: [...state.tried, key],
       history: { ...state.history, [challenge.date]: dayRecord(challenge, tries, null) },
     });
+    track('daily_tried', { tries });
     return false;
   }
   const streak = state.lastSolved === dayBefore(challenge.date) ? state.streak + 1 : 1;
@@ -163,6 +165,7 @@ export function recordDailyTry(proposal: TradeProposal, valid: boolean): boolean
     cheers: state.cheers + 1,
   });
   reportDaily(challenge.date, proposal, tries);
+  track('daily_solved', { tries, streak });
   return true;
 }
 

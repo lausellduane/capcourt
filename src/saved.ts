@@ -1,3 +1,4 @@
+import { track } from './analytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { validate } from './api';
@@ -58,6 +59,7 @@ export const findSaved = (proposal: TradeProposal, list: SavedTrade[] = trades) 
 
 /** Saves a legal trade, newest first. Saving the same trade twice keeps one copy. */
 export function saveTrade(evaluation: Evaluation): void {
+  track('trade_saved');
   // Only trades that pass the check are worth keeping.
   if (!evaluation.result.valid || findSaved(evaluation.proposal)) return;
   const now = new Date();

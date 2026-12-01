@@ -1,3 +1,4 @@
+import { track } from './analytics';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -30,6 +31,8 @@ export function recordHigher(level: LevelId, correct: boolean): number {
     runs: score.runs + (correct ? 0 : 1),
   });
   tally(correct ? 'higherRight' : 'higherWrong');
+  // A wrong call ends the run, so `run` is then how long it lasted.
+  track('higher_called', { level, correct, run: correct ? streak : score.streak });
   if (streak > score.best) report('higher', level, streak);
   return streak;
 }

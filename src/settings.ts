@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setAnalyticsAllowed, track } from './analytics';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_LEVEL } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
@@ -15,6 +16,8 @@ export interface Settings {
   tone: 'calm' | 'natural' | 'upbeat';
   /** Voice replies and game sounds are off. */
   muted: boolean;
+  /** Anonymous usage data may be sent, to show how the app is used. */
+  analytics: boolean;
   /** How hard the guessing game is. */
   level: LevelId;
   /** How hard each of the other games is; each has its own. */
@@ -30,7 +33,7 @@ export interface Settings {
 
 const STORAGE_KEY = 'trademic.settings.v1';
 const DEFAULTS: Settings = {
-  capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, level: DEFAULT_LEVEL,
+  capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, analytics: true, level: DEFAULT_LEVEL,
   blitzLevel: DEFAULT_LEVEL,
   fixLevel: DEFAULT_LEVEL,
   higherLevel: DEFAULT_LEVEL,
@@ -44,6 +47,7 @@ let settings = DEFAULTS;
 const listeners = new Set<() => void>();
 const changed = (next: Settings) => {
   settings = next;
+  setAnalyticsAllowed(next.analytics);
   for (const listener of listeners) listener();
 };
 
@@ -56,6 +60,9 @@ void AsyncStorage.getItem(STORAGE_KEY)
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
   changed({ ...settings, [key]: value });
+  // Every setting is a switch or a choice from a list, so its value says nothing about the player.
+  // Which game is on show is left out: opening a game is already recorded as a screen.
+  if (key !== 'game') track('setting_changed', { setting: key, value: value as string | boolean | null });
   void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings)).catch(() => {});
 }
 

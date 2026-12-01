@@ -1,5 +1,6 @@
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TradeProposal } from './api';
+import { track } from './analytics';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -51,18 +52,23 @@ export function recordFix(level: LevelId, tries: number, changes = 1, peeked = f
     unaided: score.unaided + (peeked ? 0 : 1),
   });
   tally('fixed');
+  track('trade_fixed', { level, tries, changes, rosters_shown: peeked, streak });
   if (streak > score.best) report('fix', level, streak);
   return streak;
 }
 
 /** Counts the rosters being shown, the moment they are. */
-export const recordPeek = (level: LevelId) => store.set(level, { ...store.get(level), peeks: store.get(level).peeks + 1 });
+export const recordPeek = (level: LevelId) => {
+  store.set(level, { ...store.get(level), peeks: store.get(level).peeks + 1 });
+  track('hint_used', { game: 'fix', level });
+};
 
 /** Counts a trade the player asked to be shown the fix for. */
 export const recordGiveUp = (level: LevelId) => {
   const score = store.get(level);
   store.set(level, { ...score, gaveUp: score.gaveUp + 1, streak: 0 });
   tally('gaveUp');
+  track('fix_given_up', { level });
 };
 
 /** The longest streak at a level, for the leaderboard. */

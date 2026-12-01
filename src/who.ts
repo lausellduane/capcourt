@@ -1,3 +1,4 @@
+import { track } from './analytics';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -33,6 +34,7 @@ export function recordNamed(level: LevelId, points: number): number {
     points: score.points + points,
   });
   tally('whoRight');
+  track('player_named', { level, points, streak });
   if (streak > score.best) report('who', level, streak);
   return streak;
 }
@@ -42,6 +44,7 @@ export function recordGivenUp(level: LevelId): void {
   const score = store.get(level);
   store.set(level, { ...score, wrong: score.wrong + 1, streak: 0 });
   tally('whoWrong');
+  track('who_given_up', { level });
 }
 
 /** The longest streak at a level, for the leaderboard. */

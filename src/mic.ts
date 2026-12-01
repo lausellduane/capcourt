@@ -5,6 +5,7 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { track } from './analytics';
 import { vocabulary } from './api';
 
 // Player and team names, passed to the recognizer so it favours them.
@@ -43,6 +44,8 @@ export function useMic({ onText, onProblem }: Options) {
     if (s.sent || !s.transcript.trim()) return;
     s.sent = true;
     setHeard('');
+    // That the mic was used, not what was heard.
+    track('spoke');
     handlers.current.onText(s.transcript);
   }, []);
 
@@ -68,6 +71,7 @@ export function useMic({ onText, onProblem }: Options) {
     if (owner !== me) return;
     setListening(false);
     if (event.error === 'aborted') return;
+    track('mic_problem', { error: event.error });
     handlers.current.onProblem(
       event.error === 'no-speech'
         ? "I didn't hear anything. Tap the mic and try again."

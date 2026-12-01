@@ -235,6 +235,29 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          <Text style={styles.group}>PRIVACY</Text>
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label} nativeID="usage-data">
+                  Share anonymous usage data
+                </Text>
+                <Text style={styles.hint}>
+                  Which screens and games are used, and how they go, to help improve the app. Never your name, what you
+                  say or type, or your trades.
+                </Text>
+              </View>
+              <Switch
+                value={settings.analytics}
+                onValueChange={(on) => setSetting('analytics', on)}
+                trackColor={{ false: COLORS.cardBorder, true: theme.accentDark }}
+                thumbColor={settings.analytics ? theme.accent : COLORS.textMuted}
+                accessibilityLabel="Share anonymous usage data"
+                aria-labelledby="usage-data"
+              />
+            </View>
+          </View>
+
           <Text style={styles.group}>SCORE</Text>
           <View style={styles.card}>
             <View style={styles.row}>

@@ -1,3 +1,4 @@
+import { track } from './analytics';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -37,6 +38,7 @@ export function recordBlitz(level: LevelId, right: number, wrong: number): boole
     right: score.right + right,
     wrong: score.wrong + wrong,
   });
+  track('blitz_round_finished', { level, right, wrong, points, record });
   tally('blitzRight', right);
   tally('blitzWrong', wrong);
   if (record) report('blitz', level, points);

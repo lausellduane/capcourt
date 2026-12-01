@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
+import { track } from './analytics';
 import { clearTallies, tally } from './days';
 
 export const CHALLENGE_SIZE = 10;
@@ -105,6 +106,7 @@ export function recordChallenge(right: number, outcome?: Outcome): void {
     tied: score.tied + (outcome === 'tied' ? 1 : 0),
     best: Math.max(score.best, right),
   });
+  track('challenge_finished', { right, outcome: outcome ?? 'started' });
   tally(outcome === 'won' ? 'challengeWon' : outcome === 'lost' ? 'challengeLost' : outcome === 'tied' ? 'challengeTied' : 'challengeSolo');
 }
 

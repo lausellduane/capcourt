@@ -5,6 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { track } from './analytics';
 import { boardDaily, boardJoin, boardLeave, boardScore } from './api';
 import type { TradeProposal } from './api';
 
@@ -47,8 +48,11 @@ const stored = AsyncStorage.getItem(STORAGE_KEY)
 /** Joins the leaderboards under a name, or changes it. Throws with the server's reason if the name won't do. */
 export async function joinBoard(name: string): Promise<void> {
   await stored;
+  const renaming = identity.name !== null;
   const result = await boardJoin(identity.id, name);
   changed({ ...identity, name: result.name });
+  // That someone joined. Not the name, and not the id the leaderboard knows them by.
+  track(renaming ? 'leaderboard_renamed' : 'leaderboard_joined');
 }
 
 /** Leaves: the server deletes the name and every score, and this device stops reporting. */
@@ -57,6 +61,7 @@ export async function leaveBoard(): Promise<void> {
   await boardLeave(identity.id);
   // A fresh id, so nothing links a later return to what was deleted.
   changed({ id: newId(), name: null });
+  track('leaderboard_left');
 }
 
 /** The id to ask the server with, so it can mark this player's own row. Empty until the player has joined. */

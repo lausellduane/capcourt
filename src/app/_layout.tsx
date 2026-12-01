@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { Bookmark, Gamepad2, Mic, Settings, Trophy } from 'lucide-react-native';
@@ -5,6 +6,8 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SCROLL_AREA_ID, WEB_SCROLLBAR } from '../AccentScroll';
+import { screen } from '../analytics';
+import { useSettings } from '../settings';
 import { Dock } from '../Dock';
 import { TeamPicker } from '../TeamPicker';
 import { useTeamPicker, useTheme } from '../favorite';
@@ -48,6 +51,12 @@ export default function RootLayout() {
   const theme = useTheme();
   const picker = useTeamPicker();
   useScrollbarStyle(theme.accent);
+  // For the usage figures: each tab is a screen, and on the Play tab each game is.
+  const pathname = usePathname();
+  const { game } = useSettings();
+  useEffect(() => {
+    screen(pathname === '/play' ? `/play/${game}` : pathname === '/' ? '/trade' : pathname);
+  }, [game, pathname]);
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

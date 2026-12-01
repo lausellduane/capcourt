@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
+import { track } from './analytics';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 
@@ -59,7 +60,10 @@ void (async () => {
 const update = (level: LevelId, score: QuizScore) => changed({ ...scores, [level]: score });
 
 /** Counts a hint the moment it is shown. */
-export const recordHint = (level: LevelId) => update(level, { ...scores[level], hints: scores[level].hints + 1 });
+export const recordHint = (level: LevelId) => {
+  update(level, { ...scores[level], hints: scores[level].hints + 1 });
+  track('hint_used', { game: 'guess', level });
+};
 
 /** Counts an answer and returns the streak it leaves. `hinted` says whether a hint was used on this trade. */
 export function recordGuess(level: LevelId, correct: boolean, hinted = false): number {
@@ -74,17 +78,20 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
     best: Math.max(score.best, streak),
   });
   tally(correct ? 'right' : 'wrong');
+  track('verdict_called', { level, correct, hinted, streak });
   if (streak > score.best) report('guess', level, streak);
   return streak;
 }
 
 /** Counts the end of a boss fight. */
-export const recordFight = (level: LevelId, won: boolean) =>
+export const recordFight = (level: LevelId, won: boolean) => {
+  track('boss_fight_ended', { level, won });
   update(level, {
     ...scores[level],
     wins: scores[level].wins + (won ? 1 : 0),
     losses: scores[level].losses + (won ? 0 : 1),
   });
+};
 
 /** The longest streak at a level, for the leaderboard. */
 export const quizBest = (level: LevelId) => scores[level].best;

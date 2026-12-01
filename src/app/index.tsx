@@ -24,6 +24,7 @@ import {
   VolumeX,
   XCircle,
 } from 'lucide-react-native';
+import { track } from '../analytics';
 import { talk, validate } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
@@ -87,6 +88,8 @@ export default function TradeMicScreen() {
   const show = useCallback(
     (you: string, result: TurnResult, reusable = true, daily = reusable) => {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
+      // How often the app has to ask what was meant: a measure of how well it understands.
+      if (result.status === 'clarify') track('clarify_asked', { about: result.pending?.pickYear ? 'pick' : result.pending ? 'name' : 'other' });
       if (result.status === 'validated') {
         setEvaluation(result);
         // Only a trade the user proposed scores: not a tapped fix, nor a saved trade opened again.
