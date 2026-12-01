@@ -13,6 +13,7 @@ import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts
 import { evaluate, handleTurn } from './parse/converse.ts';
 import type { Escalation, PendingQuestion } from './parse/converse.ts';
 import { levelOf } from './levels.ts';
+import { dailyAllowance, numberFrom } from './limits.ts';
 import { createRuleExtractor } from './parse/rules.ts';
 import { blitzTrades, challengeDate, quizHints, quizTrade } from './quiz.ts';
 import { whoGuess, whoPuzzle } from './who.ts';
@@ -70,11 +71,19 @@ const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC
 
 const usage = { turns: 0, escalated: 0 };
 
+// The server can be reached from the internet, so what costs money or a lot of work has a cap for the day,
+// for everyone together. Past it the app still works: sentences are parsed by the rules alone, and the
+// phone speaks in its own voice. MAX_CLAUDE_TURNS_PER_DAY and MAX_SPEECH_PER_DAY change them; 0 is no cap.
+const claudeToday = dailyAllowance(numberFrom(process.env.MAX_CLAUDE_TURNS_PER_DAY, 300));
+const speechToday = dailyAllowance(numberFrom(process.env.MAX_SPEECH_PER_DAY, 5000));
+
 const escalation: Escalation | undefined = hasClaude
   ? {
       extract: createClaudeExtractor(),
       onResult: (outcome, error) => {
         usage.escalated++;
+        claudeToday.take();
+        if (!claudeToday.left()) console.warn(`Claude: today's cap of ${claudeToday.max} turns is reached; the rule-based parser works alone until midnight UTC.`);
         const share = `${usage.escalated} of ${usage.turns} turns sent to Claude so far`;
         if (outcome !== 'failed') {
           console.log(`Claude: ${outcome} (${share}).`);
@@ -155,7 +164,7 @@ const server = createServer(async (req, res) => {
         },
         body.league ?? currentLeague,
         rules,
-        escalation,
+        claudeToday.left() ? escalation : undefined,
       );
       return send(res, 200, turn);
     } catch (e) {
@@ -360,6 +369,9 @@ const server = createServer(async (req, res) => {
   // audio player can be pointed straight at it: /api/speech?text=...&voice=...&speed=...
   if (req.method === 'GET' && req.url?.startsWith('/api/speech?')) {
     const query = new URL(req.url, 'http://localhost').searchParams;
+    // Past the day's cap the app is told the voice is away, and uses the device's own.
+    if (!speechToday.left()) return send(res, 503, { error: 'The voice is not available.' });
+    speechToday.take();
     try {
       const wav = await speak(query.get('text') ?? '', query.get('voice') ?? '', Number(query.get('speed') ?? 1));
       res.writeHead(200, {
@@ -383,6 +395,7 @@ server.listen(PORT, () => {
   console.log(
     `Understanding speech with: ${hasClaude ? `rule-based parser, then Claude (${MODEL}) when it is stuck` : 'rule-based parser (no API key set)'}`,
   );
+  console.log(`Caps for today: ${claudeToday.max || 'no limit on'} Claude turns, ${speechToday.max || 'no limit on'} spoken sentences.`);
   // Loaded now, so the first reply isn't kept waiting for it.
   loadSpeechModel().then(
     () => console.log('Voices ready.'),
