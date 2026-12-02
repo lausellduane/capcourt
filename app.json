@@ -10,6 +10,7 @@
     "description": "Record NBA trade ideas with your voice. AI instantly validates them against the CBA, salaries, and team cap sheets.",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "app.capcourt",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Cap Court needs microphone access to record your NBA trade proposals and voice mocks."
       }
