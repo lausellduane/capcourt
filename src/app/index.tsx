@@ -31,6 +31,7 @@ import { CapPicture } from '../CapPicture';
 import { recordDailyTry } from '../daily';
 import { DailyBanner } from '../DailyBanner';
 import { mark } from '../feedback';
+import { Logo } from '../Logo';
 import { useMic } from '../mic';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
@@ -250,6 +251,9 @@ export default function CapCourtScreen() {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <View style={styles.titleRow}>
+              <View style={styles.logo}>
+                <Logo size={34} />
+              </View>
               <SplitText text="Cap Court" by="letter" style={styles.title} />
               <View style={[styles.badge, { backgroundColor: theme.accent }]}>
                 <Text style={[styles.badgeText, { color: theme.onAccent }]}>{theme.team?.id ?? 'NBA'}</Text>
@@ -520,10 +524,35 @@ const styles = StyleSheet.create({
   // Takes the room the buttons leave, so they are never pushed off a narrow screen.
   headerText: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { fontSize: 30, fontWeight: '700', color: COLORS.text, letterSpacing: -0.5 },
+  // The drawing has empty room at its sides; pulled in so the mark lines up with the text under it.
+  logo: { marginLeft: -6, marginRight: -8 },
+  // Android pads text above and below by default, which pushes the letters off the middle of their row.
+  title: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    color: COLORS.text,
+    letterSpacing: -0.5,
+    includeFontPadding: false,
+  },
   subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
-  badge: { backgroundColor: COLORS.heat, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  badge: {
+    backgroundColor: COLORS.heat,
+    paddingHorizontal: 8,
+    height: 18,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
   headerActions: { flexDirection: 'row', gap: 8, marginLeft: 12 },
   iconButton: {
     width: 40,

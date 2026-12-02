@@ -9,6 +9,7 @@ import { SCROLL_AREA_ID, WEB_SCROLLBAR } from '../AccentScroll';
 import { screen } from '../analytics';
 import { useSettings } from '../settings';
 import { Dock } from '../Dock';
+import { LaunchAnimation } from '../LaunchAnimation';
 import { TeamPicker } from '../TeamPicker';
 import { useTeamPicker, useTheme } from '../favorite';
 import { COLORS, CONTENT_WIDTH } from '../theme';
@@ -103,6 +104,7 @@ export default function RootLayout() {
           {picker.open ? <TeamPicker /> : null}
         </View>
       )}
+      <LaunchAnimation />
     </SafeAreaProvider>
   );
 }

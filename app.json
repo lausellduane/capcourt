@@ -4,6 +4,7 @@
     "slug": "trademic",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "trademic",
     "description": "Record NBA trade ideas with your voice. AI instantly validates them against the CBA, salaries, and team cap sheets.",
@@ -20,7 +21,11 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "package": "app.capcourt"
+      "package": "app.capcourt",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0B0D"
+      }
     },
     "plugins": [
       "expo-router",
@@ -40,6 +45,9 @@
       "router": {
         "root": "src/app"
       }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }
