@@ -1,3 +1,4 @@
+import { canTake, completeDump, takers } from '../draft.ts';
 import { money } from '../engine/salary.ts';
 import { validateTrade } from '../engine/validate.ts';
 import { whyItWorks } from '../explain.ts';
@@ -6,8 +7,10 @@ import type { Suggestion } from '../suggest.ts';
 import type { League, TeamId, TradeProposal, ValidationResult } from '../types.ts';
 import type { Extractor } from './claude.ts';
 import { interpretTrade } from './interpret.ts';
+import type { PickedPicks } from './interpret.ts';
 import { resolvePlayer } from './players.ts';
 import { speak } from './speak.ts';
+import { resolveTeam, teamNickname } from './teams.ts';
 
 /** One direction of a trade, with names filled in for display. */
 export interface TradeLeg {
@@ -38,8 +41,17 @@ export type TurnResult =
       proposal: TradeProposal | undefined;
       /** Set when the question is about an unrecognized name; send it back with the answer. */
       pending?: PendingQuestion;
+      /** Ready-made answers to tap: `say` is sent back as if the user had said it. */
+      options?: Choice[];
     }
   | Evaluation;
+
+export interface Choice {
+  label: string;
+  say: string;
+  /** A word or two under the label: "conditional", "trade exception". */
+  detail?: string;
+}
 
 export interface PendingQuestion {
   /** The sentence that couldn't be resolved. */
@@ -48,6 +60,10 @@ export interface PendingQuestion {
   unknown: string;
   /** The question was which year a pick is. */
   pickYear?: boolean;
+  /** Whose pick that question is about, and which round. */
+  pick?: { team: TeamId; round: 1 | 2 };
+  /** Picks already chosen in answer to earlier questions about this sentence. */
+  picked?: PickedPicks;
 }
 
 export interface TurnInput {
@@ -93,13 +109,108 @@ function describeTrade(proposal: TradeProposal, league: League): TradeLeg[] {
 }
 
 /**
+ * When a team is only taking players off another's hands and can't, the fix
+ * that keeps the point of the trade is another team that can: sending salary
+ * back would turn it into a different trade.
+ */
+function elsewhere(proposal: TradeProposal, league: League): Suggestion[] {
+  return takers(proposal, league)
+    .slice(0, 2)
+    .map((taker) => {
+      const names = taker.proposal.transfers.flatMap((t) => {
+        const asset = t.asset;
+        if (asset.kind !== 'player' || t.to !== taker.teamId) return [];
+        return [league.teams[t.from]?.roster.find((p) => p.id === asset.playerId)?.name ?? asset.playerId];
+      });
+      const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+      const back = taker.back ? `, sending back ${taker.back.name} (${money(taker.back.salary)}) to keep to its roster limit` : '';
+      return {
+        description: `${taker.name} takes ${who} instead${taker.how ? `, ${taker.how}` : ''}${back}.`,
+        proposal: taker.proposal,
+        result: taker.result,
+      };
+    });
+}
+
+/** "Who can take LaVine?", "which teams could absorb his contract?" */
+const WHO_CAN_TAKE =
+  /^(?:ok |okay |so |and )?(?:who|which teams?|what teams?) (?:all )?(?:can|could|would|has|have) (?:(?:the )?(?:cap )?(?:room|space) (?:to|for) )?(?:take on|take|absorb|fit|afford|swallow|eat)? ?(.+?)(?:'s|’s)?(?: (?:contract|salary|deal|money))?\s*[?.!]*$/i;
+
+/** The teams that could take a player without sending one back, as an answer with a trade to tap for each. */
+function whoCanTake(name: string, league: League, current: TradeProposal | undefined, date?: string): TurnResult | undefined {
+  // "Him" is the best-paid player in the trade on the table.
+  let who: { player: { id: string; name: string; salary: number }; teamId: TeamId } | undefined;
+  if (/^(?:him|he|them|that|it|this|that guy|this guy)$/i.test(name.trim())) {
+    for (const t of current?.transfers ?? []) {
+      const asset = t.asset;
+      if (asset.kind !== 'player') continue;
+      const player = league.teams[t.from]?.roster.find((p) => p.id === asset.playerId);
+      if (player && (!who || player.salary > who.player.salary)) who = { player, teamId: t.from };
+    }
+  } else {
+    const found = resolvePlayer(name, league);
+    if (found.status === 'found') who = found.match;
+  }
+  if (!who) return undefined;
+
+  const { player, teamId } = who;
+  const able = canTake(teamId, [{ kind: 'player', playerId: player.id }], league, [], date);
+  const about = `${player.name} (${money(player.salary)})`;
+  if (able.length === 0) {
+    return {
+      status: 'clarify',
+      reply: `No team can take ${about} without sending salary back right now: nobody has the cap room or a big enough trade exception. He would have to go in a trade that returns salary.`,
+      proposal: current,
+    };
+  }
+  const shown = able.slice(0, 6);
+  const listed = shown.map((team) => `the ${teamNickname(team.teamId)}${team.how ? ` (${team.how})` : ''}`);
+  const full = shown.filter((team) => team.back).length;
+  const caveat =
+    full === 0
+      ? ''
+      : full === shown.length
+        ? ` ${shown.length === 1 ? 'It has' : 'Each has'} a full roster, so a low-paid player would come back the other way.`
+        : ' Those with a full roster would send a low-paid player back the other way.';
+  const count = able.length === 1 ? 'One team' : `${able.length} teams`;
+  return {
+    status: 'clarify',
+    reply: `${count} can take ${about} without sending salary back: ${
+      listed.length > 1 ? `${listed.slice(0, -1).join(', ')} and ${listed[listed.length - 1]}` : listed[0]
+    }${able.length > shown.length ? ', among others' : ''}.${caveat}`,
+    proposal: current,
+    options: shown.map((team) => ({
+      label: teamNickname(team.teamId),
+      say: `${player.name} to the ${teamNickname(team.teamId)}${team.back ? ` for ${team.back.name}` : ''}`,
+      ...(team.how ? { detail: team.how.replace(/^(?:into|with a) /, '') } : {}),
+    })),
+  };
+}
+
+/** The picks named in an answer to "which first?": "2029", "the 2031 Nuggets one", "2029 and 2031". */
+function pickAnswers(text: string): { year: number; originalTeam?: TeamId }[] {
+  const out: { year: number; originalTeam?: TeamId }[] = [];
+  for (const m of text.matchAll(/\b(20\d\d)\b([^0-9]*)/g)) {
+    const rest = m[2]
+      .toLowerCase()
+      .replace(/[^a-z ]/g, ' ')
+      .replace(/\b(?:and|or|the|via|from|one|ones|first|second|firsts|seconds|pick|picks|round|please|also|then)\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const team = rest ? resolveTeam(rest) : undefined;
+    out.push({ year: Number(m[1]), ...(team ? { originalTeam: team } : {}) });
+  }
+  return out;
+}
+
+/**
  * Validates an exact proposal and packages everything the client shows and
  * speaks. Looking for fixes is the slow part; `fixes` false skips it, for
  * callers that would not show them.
  */
 export function evaluate(proposal: TradeProposal, league: League, fixes = true): Evaluation {
   const result = validateTrade(proposal, league);
-  const suggestions = result.valid || !fixes ? [] : suggestFixes(proposal, league);
+  const suggestions = result.valid || !fixes ? [] : [...elsewhere(proposal, league), ...suggestFixes(proposal, league)].slice(0, 5);
   return {
     status: 'validated',
     reply: speak(result, suggestions, league),
@@ -159,9 +270,14 @@ export async function handleTurn(
 ): Promise<TurnResult> {
   // What the fan most likely meant in full, for handing to the escalation.
   let fullSentence = input.text;
-  const attemptWith = (extractor: Extractor) => async (text: string): Promise<TurnResult> => {
+  const attemptWith = (extractor: Extractor) => async (text: string, picked?: PickedPicks): Promise<TurnResult> => {
     const spoken = await extractor(text, input.currentProposal, league);
-    const { proposal, questions, unknownPlayer, missingPickYear } = interpretTrade(spoken, league, input.date);
+    const { proposal, questions, unknownPlayer, missingPickYear, pickQuestion, notes } = interpretTrade(
+      spoken,
+      league,
+      input.date,
+      picked,
+    );
     // A consent or waived bonus from an earlier turn holds for as long as that player stays in the trade.
     const inTrade = new Set(proposal.transfers.map((t) => (t.asset.kind === 'player' ? t.asset.playerId : '')));
     const keep = (now: string[] | undefined, before: string[] | undefined) => {
@@ -170,7 +286,13 @@ export async function handleTurn(
     };
     proposal.consents = keep(proposal.consents, input.currentProposal?.consents);
     proposal.waivedTradeBonuses = keep(proposal.waivedTradeBonuses, input.currentProposal?.waivedTradeBonuses);
-    if (questions.length === 0) return evaluate(proposal, league);
+    if (questions.length === 0) {
+      // One team sending and the other only receiving: the least the other can send back is filled in.
+      const whole = completeDump(proposal, league);
+      const said = [...notes, ...(whole.note ? [whole.note] : [])];
+      const evaluation = evaluate(whole.proposal, league);
+      return said.length > 0 ? { ...evaluation, reply: `${said.join(' ')} ${evaluation.reply}` } : evaluation;
+    }
     return {
       status: 'clarify',
       reply: questions.join(' '),
@@ -178,18 +300,49 @@ export async function handleTurn(
       pending: unknownPlayer
         ? { text, unknown: unknownPlayer }
         : missingPickYear
-          ? { text, unknown: '', pickYear: true }
+          ? {
+              text,
+              unknown: '',
+              pickYear: true,
+              ...(pickQuestion ? { pick: { team: pickQuestion.team, round: pickQuestion.round } } : {}),
+              ...(picked ? { picked } : {}),
+            }
           : undefined,
+      // The picks the answer can be, to tap.
+      ...(pickQuestion && !unknownPlayer
+        ? {
+            options: pickQuestion.options.map((pick) => {
+              const own = pick.originalTeam === pickQuestion.team;
+              return {
+                label: own ? `${pick.year}` : `${pick.year} ${teamNickname(pick.originalTeam)}`,
+                say: own ? `${pick.year}` : `${pick.year} ${teamNickname(pick.originalTeam)}`,
+                ...(pick.conditional ? { detail: 'conditional' } : {}),
+              };
+            }),
+          }
+        : {}),
     };
   };
 
   const attempt = attemptWith(extract);
+
+  // A question about who has room, not a trade.
+  const asked = input.text.trim().match(WHO_CAN_TAKE);
+  const room = asked ? whoCanTake(asked[1], league, input.currentProposal, input.date) : undefined;
+  if (room) return room;
 
   const settled = await (async (): Promise<TurnResult> => {
   const direct = await attempt(input.text);
   const pending = input.pending;
   if (direct.status === 'validated' || !pending) return direct;
 
+  if (pending.pickYear && pending.pick) {
+    // "2030" answers "which first?": the sentence is read again with that pick chosen.
+    const chosen = pickAnswers(input.text);
+    if (chosen.length === 0) return direct;
+    const key = `${pending.pick.team}:${pending.pick.round}`;
+    return attempt(pending.text, { ...pending.picked, [key]: [...(pending.picked?.[key] ?? []), ...chosen] });
+  }
   if (pending.pickYear) {
     // "2030" answers "which year?": put it in front of the pick that had none.
     const year = input.text.match(/\b20\d\d\b/)?.[0];

@@ -90,7 +90,7 @@ test('loose extraction becomes an exact proposal', () => {
 
 test('missing or wrong details turn into questions', () => {
   const q = (...t: SpokenTransfer[]) => interpretTrade(spoken(...t), demoLeague).questions;
-  assert.match(q(pick('LAL', 'DAL', { pickRound: 1 }))[0], /Which year/);
+  assert.match(q(pick('LAL', 'DAL', { pickRound: 1 }))[0], /Which \w+ first/);
   assert.match(q(pick('LAL', 'DAL', { pickYear: 2029 }))[0], /first or a second/);
   assert.match(q(player('LAL', 'DAL', 'LeBron James'))[0], /couldn't find/);
   assert.match(q(player('LAL', 'DAL', 'Luka Doncic'))[0], /plays for the Mavericks, not the Lakers/);
@@ -160,6 +160,6 @@ test('an unclear turn asks a question and keeps the current trade', async () => 
     fakeExtractor(spoken(pick('LAL', 'DAL', { pickRound: 1 }))).extract,
   );
   assert.equal(turn.status, 'clarify');
-  assert.match(turn.reply, /Which year/);
+  assert.match(turn.reply, /Which \w+ first/);
   assert.equal(turn.proposal, current);
 });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BoardError, openBoard } from '../src/board.ts';
+import { canTake, tradablePicks } from '../src/draft.ts';
+import { interpretTrade } from '../src/parse/interpret.ts';
 import { currentLeague } from '../src/data/current-2026-27.ts';
 import type { Extractor } from '../src/parse/claude.ts';
 import { handleTurn } from '../src/parse/converse.ts';
@@ -344,7 +346,7 @@ test('players named in one breath, with no pause between them, are told apart', 
 test('a bare year answers "which year is that pick?"', async () => {
   const asked = await say('the Heat trade Nikola Jovic Andrew Wiggins and a first round pick to the Nets for Michael Porter Jr');
   assert.equal(asked.status, 'clarify');
-  assert.match(asked.reply, /Which year is the Heat first-round pick/);
+  assert.match(asked.reply, /Which Heat first/);
   assert.equal(asked.status === 'clarify' && asked.pending?.pickYear, true);
 
   const answered = validated(
@@ -375,21 +377,22 @@ test('a misheard name is asked about by itself, and the answers that follow are 
   // A fuller sentence as the answer, with the name misheard again but sounding right.
   const second = clarify(await turn('I sent Nikola Jovovich', first.pending));
   // The name is settled, so the next question is about the pick, on the corrected sentence.
-  assert.match(second.reply, /Which year is the Heat first-round pick/);
+  assert.match(second.reply, /Which Heat first/);
   assert.equal(second.pending?.pickYear, true);
 
   const third = validated(await turn('2027', second.pending));
   assert.deepEqual(players(third), [
     'MIA>BKN nikola-jovic',
     'MIA>BKN andrew-wiggins',
-    'MIA>BKN pick',
     'BKN>MIA michael-porter',
+    // A pick said without a year is settled last, once the answer is in.
+    'MIA>BKN pick',
   ]);
 
   // An answer that still matches nobody keeps the original question open.
   const stillLost = clarify(await turn('Zzyzx Qwerty', first.pending));
   const recovered = clarify(await turn('Nikola Jovic', stillLost.pending));
-  assert.match(recovered.reply, /Which year/);
+  assert.match(recovered.reply, /Which \w+ first/);
 
   // A made-up player is asked about whole, not picked apart into other players.
   const stranger = clarify(await turn('John Smithers to the Nets for Michael Porter Jr'));
@@ -897,4 +900,93 @@ test('a daily challenge reaches the leaderboard only with a trade that solves it
   assert.deepEqual(day.top.map((row) => [row.rank, row.name, row.value]), [[1, 'Bob', 1], [2, 'Ann', 3]]);
   assert.deepEqual(board.view('dailySolved', null, null).top.map((row) => [row.name, row.value]).sort(), [['Ann', 1], ['Bob', 1]]);
   board.close();
+});
+
+test('several picks can be said at once, and a pick with no year is a choice from what the team has', async () => {
+  const turn = (text: string, pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, pending, date: '2026-11-29' }, currentLeague, rules);
+  const picks = (t: TurnResult) =>
+    validated(t).proposal.transfers.flatMap((x) => (x.asset.kind === 'pick' ? [`${x.from} ${x.asset.year} R${x.asset.round} ${x.asset.originalTeam}`] : []));
+
+  // A list of years is one pick for each.
+  const listed = await turn('Thunder send their 2029, 2031 and 2033 firsts and Isaiah Hartenstein to Miami for Giannis Antetokounmpo');
+  assert.deepEqual(picks(listed), ['OKC 2029 R1 OKC', 'OKC 2031 R1 OKC', 'OKC 2033 R1 OKC']);
+
+  // A count with no years is asked about, with the team's own tradable picks to choose from.
+  const okc = tradablePicks(currentLeague.teams.OKC, currentLeague).filter((p) => p.round === 1);
+  const asked = await turn('Thunder send two firsts and Isaiah Hartenstein to Miami for Giannis Antetokounmpo');
+  assert.equal(asked.status, 'clarify');
+  if (asked.status !== 'clarify') return;
+  assert.match(asked.reply, /Which 2 Thunder firsts/);
+  assert.equal(asked.options?.length, okc.length);
+  assert.deepEqual(asked.pending?.pick, { team: 'OKC', round: 1 });
+
+  // One answer leaves one more to choose; the pick already chosen is no longer on offer.
+  const one = await turn(asked.options![0].say, asked.pending);
+  assert.equal(one.status, 'clarify');
+  if (one.status !== 'clarify') return;
+  assert.match(one.reply, /Which Thunder first/);
+  assert.equal(one.options?.length, okc.length - 1);
+  const both = await turn(one.options![0].say, one.pending);
+  assert.deepEqual(picks(both), [okc[0], okc[1]].map((p) => `OKC ${p.year} R1 ${p.originalTeam}`));
+
+  // A team with no more picks than were asked for sends what it has, and says so.
+  const firsts = (team: (typeof currentLeague.teams)[string]) => tradablePicks(team, currentLeague).filter((p) => p.round === 1).length;
+  const few = Object.values(currentLeague.teams)
+    .filter((team) => firsts(team) > 0)
+    .sort((x, y) => firsts(x) - firsts(y))[0];
+  const other = Object.values(currentLeague.teams).find((team) => team.id !== few.id)!;
+  const { proposal, notes, questions } = interpretTrade(
+    {
+      transfers: Array.from({ length: firsts(few) + 1 }, () => ({ from: few.id, to: other.id, kind: 'pick' as const, player: null, pickYear: null, pickRound: 1, pickOriginalTeam: null, cashAmount: null })),
+      clarification: null,
+    },
+    currentLeague,
+  );
+  assert.deepEqual(questions, []);
+  assert.equal(proposal.transfers.length, firsts(few));
+  assert.match(notes[0], /can trade only \d+ firsts?/);
+
+  // Swaps and made-up protections are owned up to, not quietly dropped.
+  const swap = await turn('Thunder send Isaiah Hartenstein and a 2030 pick swap to Miami for Giannis Antetokounmpo');
+  assert.match(swap.reply, /Pick swaps aren't something I can check yet/);
+  const guarded = await turn('Thunder send Isaiah Hartenstein and a top four protected 2031 first to Miami for Giannis Antetokounmpo');
+  assert.match(guarded.reply, /^I can't put new protections on a pick yet/);
+  assert.deepEqual(picks(guarded), ['OKC 2031 R1 OKC']);
+});
+
+test('a dump is given a token return, and teams that could take the contract are found', async () => {
+  const turn = (text: string) => handleTurn({ text, date: '2026-11-29' }, currentLeague, rules);
+
+  // The player to move: the best-paid man some team could take without sending salary back.
+  const everyone = Object.values(currentLeague.teams).flatMap((team) => team.roster.map((player) => ({ player, team })));
+  const movable = everyone
+    .filter(({ player }) => !player.noTradeClause && !player.twoWay && !(player.tradableOn && player.tradableOn > '2026-11-29'))
+    .sort((a, b) => b.player.salary - a.player.salary)
+    .find(({ player, team }) => canTake(team.id, [{ kind: 'player', playerId: player.id }], currentLeague, [], '2026-11-29').length > 0);
+  assert.ok(movable, 'somebody in the league can be taken outright');
+  const { player, team } = movable;
+  const able = canTake(team.id, [{ kind: 'player', playerId: player.id }], currentLeague, [], '2026-11-29');
+  for (const taker of able) assert.equal(taker.result.valid, true);
+
+  // Asked about, the answer names those teams and offers each as a trade.
+  const asked = await turn(`Who can take ${player.name}?`);
+  assert.equal(asked.status, 'clarify');
+  if (asked.status !== 'clarify') return;
+  assert.match(asked.reply, /can take/);
+  assert.equal(asked.options?.length, Math.min(able.length, 6));
+  assert.equal(validated(await turn(asked.options![0].say)).result.valid, true);
+
+  // Dumped on a team that can't take him, the first fix is a team that can.
+  const cannot = Object.values(currentLeague.teams).find((t) => t.id !== team.id && !able.some((a) => a.teamId === t.id))!;
+  const dumped = validated(await turn(`${team.name} dump ${player.name} on the ${cannot.name}`));
+  assert.match(dumped.reply, /^A trade needs something going each way/);
+  assert.ok(dumped.proposal.transfers.some((t) => t.from === cannot.id && t.asset.kind !== 'player'), 'a token comes back');
+  assert.equal(dumped.result.valid, false);
+  assert.match(dumped.suggestions[0].description, /takes .+ instead/);
+  assert.equal(validateTrade(dumped.suggestions[0].proposal, currentLeague).valid, true);
+
+  // Nobody can take the best-paid player in the league for nothing.
+  const star = everyone.sort((a, b) => b.player.salary - a.player.salary)[0].player;
+  assert.match((await turn(`who can take ${star.name}`)).reply, /No team can take/);
 });

@@ -3,9 +3,9 @@ import type { BoardView } from '../server/src/boardTypes';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { GmMission, GmProgress, GmState, WhoGuess, WhoPuzzle } from '../server/src/gamePuzzles';
 import type { HigherPlayer } from '../server/src/higher';
-import type { TeamId, TradeProposal, ValidationResult } from '../server/src/types';
+import type { HeldPick, TeamId, TradeProposal, ValidationResult } from '../server/src/types';
 
-export type { HigherPlayer, TradeProposal, ValidationResult };
+export type { HeldPick, HigherPlayer, TradeProposal, ValidationResult };
 
 // Where the Cap Court server runs. On a physical phone, set EXPO_PUBLIC_API_URL
 // to your computer's address on the local network, e.g. http://192.168.1.20:8787.
@@ -43,10 +43,20 @@ export interface PendingQuestion {
   text: string;
   unknown: string;
   pickYear?: boolean;
+  /** Whose pick the question is about, and the picks already chosen for this sentence. The server reads these back. */
+  pick?: { team: TeamId; round: 1 | 2 };
+  picked?: Record<string, { year: number; originalTeam?: TeamId }[]>;
+}
+
+/** A ready-made answer to a question; `say` is sent as if the user had said it. */
+export interface Choice {
+  label: string;
+  say: string;
+  detail?: string;
 }
 
 export type TurnResult =
-  | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion }
+  | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion; options?: Choice[] }
   | Evaluation;
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
@@ -90,6 +100,10 @@ export const talk = (text: string, currentProposal?: TradeProposal, pending?: Pe
 /** Validates an exact trade, e.g. one of the suggested fixes. */
 export const validate = (proposal: TradeProposal, daily?: string) =>
   post<Evaluation>('/api/trades/validate', { proposal, daily });
+
+/** The draft picks each of some teams holds, for the pick chooser. */
+export const teamPicks = async (teams: TeamId[]) =>
+  (await post<{ teams: Record<TeamId, HeldPick[]> }>(`/api/picks?teams=${teams.join(',')}`)).teams;
 
 /** A made-up trade for the guessing game, with the verdict the app holds back until the guess. */
 export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`/api/quiz?level=${level}`);

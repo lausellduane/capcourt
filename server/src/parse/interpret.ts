@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { League, TradeProposal, TradeTransfer } from '../types.ts';
+import { TOKEN_CASH, samePick, tradablePicks } from '../draft.ts';
+import type { DraftPick, League, TeamId, TradeProposal, TradeTransfer } from '../types.ts';
 import { resolvePlayer } from './players.ts';
 import { resolveTeam, teamNickname } from './teams.ts';
 
@@ -48,7 +49,12 @@ export const ALL_IN_TRADE = '*';
 export type SpokenTrade = Omit<Extracted, 'consents' | 'waivedTradeBonuses'> & {
   consents?: string[] | null;
   waivedTradeBonuses?: string[] | null;
+  /** Things to tell the user about how the sentence was read. */
+  notes?: string[];
 };
+
+/** A pick the user chose when asked which one, by the team trading it and its round: "LAL:1". */
+export type PickedPicks = Record<string, { year: number; originalTeam?: TeamId }[]>;
 
 export interface Interpretation {
   proposal: TradeProposal;
@@ -58,6 +64,10 @@ export interface Interpretation {
   unknownPlayer?: string;
   /** A question is "which year is that pick?". */
   missingPickYear?: boolean;
+  /** The pick that question is about, and the picks the answer can be. */
+  pickQuestion?: { team: TeamId; round: 1 | 2; options: DraftPick[] };
+  /** Things to tell the user about how the trade was read: a pick filled in, a count cut short. */
+  notes: string[];
 }
 
 /** Turns the model's loose extraction into an exact proposal, or questions where it can't. */
@@ -65,9 +75,14 @@ export function interpretTrade(
   spoken: SpokenTrade & { unknownPlayer?: string },
   league: League,
   date?: string,
+  picked: PickedPicks = {},
 ): Interpretation {
   let unknownPlayer = spoken.unknownPlayer;
   let missingPickYear = false;
+  let pickQuestion: Interpretation['pickQuestion'];
+  const notes = [...(spoken.notes ?? [])];
+  /** Picks said without a year, to be settled once the rest of the trade is known. */
+  const open: { from: TeamId; to: TeamId; round: 1 | 2 }[] = [];
   const questions: string[] = [];
   const transfers: TradeTransfer[] = [];
   const ask = (q: string) => {
@@ -114,8 +129,7 @@ export function interpretTrade(
       if (round !== 1 && round !== 2) {
         ask(`Is the ${teamNickname(from)} pick a first or a second?`);
       } else if (!t.pickYear) {
-        missingPickYear = true;
-        ask(`Which year is the ${teamNickname(from)} ${round === 1 ? 'first' : 'second'}-round pick?`);
+        open.push({ from, to, round });
       } else {
         let original = t.pickOriginalTeam ? resolveTeam(t.pickOriginalTeam) : from;
         if (!t.pickOriginalTeam) {
@@ -135,9 +149,75 @@ export function interpretTrade(
         });
       }
     } else if (!t.cashAmount || t.cashAmount <= 0) {
-      ask(`How much cash are the ${teamNickname(from)} sending?`);
+      // "For cash" with no figure is a token: the amount isn't the point.
+      transfers.push({ from, to, asset: { kind: 'cash', amount: TOKEN_CASH } });
+      notes.push(`You didn't say how much cash, so I used a token $${TOKEN_CASH.toLocaleString('en-US')}.`);
     } else {
       transfers.push({ from, to, asset: { kind: 'cash', amount: t.cashAmount } });
+    }
+  }
+
+  // ---- Picks said without a year: "a first", "two seconds" ----
+  //
+  // An earlier answer settles it. Otherwise, a team with no more picks of that
+  // round than were asked for sends what it has; only a real choice is asked.
+  const answers: PickedPicks = Object.fromEntries(Object.entries(picked).map(([key, list]) => [key, [...list]]));
+  const groups = new Map<string, { from: TeamId; to: TeamId; round: 1 | 2; count: number }>();
+  for (const pick of open) {
+    const key = `${pick.from}>${pick.to}:${pick.round}`;
+    const group = groups.get(key) ?? { ...pick, count: 0 };
+    group.count++;
+    groups.set(key, group);
+  }
+  for (const { from, to, round, count } of groups.values()) {
+    const holder = league.teams[from];
+    const nickname = teamNickname(from);
+    const word = round === 1 ? 'first' : 'second';
+    const send = (pick: Pick<DraftPick, 'year' | 'originalTeam'>) =>
+      transfers.push({ from, to, asset: { kind: 'pick', year: pick.year, round, originalTeam: pick.originalTeam } });
+    const left = () =>
+      tradablePicks(holder, league).filter(
+        (pick) => pick.round === round && !transfers.some((t) => t.from === from && t.asset.kind === 'pick' && samePick(t.asset, pick)),
+      );
+    let need = count;
+    for (const answer of answers[`${from}:${round}`] ?? []) {
+      if (need === 0) break;
+      const ofYear = left().filter((pick) => pick.year === answer.year);
+      const chosen = ofYear.find((pick) => pick.originalTeam === (answer.originalTeam ?? from)) ?? ofYear[0];
+      send(chosen ?? { year: answer.year, originalTeam: answer.originalTeam ?? from });
+      need--;
+    }
+    answers[`${from}:${round}`] = [];
+    if (need === 0) continue;
+
+    const options = left();
+    const years = (picks: DraftPick[]) => {
+      const said = picks.map((pick) => (pick.originalTeam === from ? `${pick.year}` : `${pick.year} (from the ${teamNickname(pick.originalTeam)})`));
+      return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : (said[0] ?? '');
+    };
+    if (!holder?.picks) {
+      missingPickYear = true;
+      ask(`Which year is the ${nickname} ${word}-round pick?`);
+    } else if (options.length === 0) {
+      notes.push(`The ${nickname} have no ${word}-round pick left that they can trade, so I left that out.`);
+    } else if (options.length <= need) {
+      for (const pick of options) send(pick);
+      notes.push(
+        options.length < need
+          ? `The ${nickname} can trade only ${options.length} ${word}${options.length === 1 ? '' : 's'}, ${years(options)}, so I used ${options.length === 1 ? 'that' : 'those'}.`
+          : options.length === 1
+            ? `The ${nickname} have one ${word} they can trade, ${years(options)}, so I used that.`
+            : `The ${nickname} have exactly ${options.length} ${word}s they can trade, ${years(options)}, so I used those.`,
+      );
+    } else {
+      missingPickYear = true;
+      pickQuestion ??= { team: from, round, options };
+      const which = need === 1 ? `Which ${nickname} ${word}?` : `Which ${need} ${nickname} ${word}s?`;
+      ask(
+        options.length <= 5
+          ? `${which} They can trade ${years(options).replace(/ and (?!.* and )/, ' or ')}.`
+          : `${which} They have ${options.length} to choose from, ${options[0].year} to ${options[options.length - 1].year}.`,
+      );
     }
   }
 
@@ -185,5 +265,7 @@ export function interpretTrade(
     questions,
     unknownPlayer,
     ...(missingPickYear ? { missingPickYear } : {}),
+    ...(pickQuestion ? { pickQuestion } : {}),
+    notes,
   };
 }

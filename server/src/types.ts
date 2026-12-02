@@ -44,6 +44,17 @@ export interface DraftPick {
   frozen?: boolean;
 }
 
+/** One of a team's picks, as the app's pick chooser shows it. */
+export interface HeldPick {
+  year: number;
+  round: 1 | 2;
+  originalTeam: TeamId;
+  /** Why it can't be traded; missing when it can. */
+  blocked?: string;
+  /** What a conditional pick depends on, in plain words. */
+  terms?: string;
+}
+
 /** A traded player exception, or a signing exception usable to absorb salary. */
 export interface TradeException {
   label: string;

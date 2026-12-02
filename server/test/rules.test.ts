@@ -65,6 +65,8 @@ test('names the recognizer mangled are matched by sound', async () => {
   assert.deepEqual(await heardAs('Lakers send Hatchimura and Gabe Vinsent to Dallas'), [
     'LAL>DAL rui-hachimura',
     'LAL>DAL gabe-vincent',
+    // Nothing was said to come back, so the least Dallas can send is filled in.
+    'DAL>LAL $110000',
   ]);
 });
 
@@ -138,7 +140,7 @@ test('anything it cannot follow becomes a question, not a guess', async () => {
   };
   assert.match(await q('who is the best player in the league'), /didn't follow/);
   assert.match(await q('LeBron to the Mavs for Luka'), /couldn't find a player called "lebron"/);
-  assert.match(await q('Luka to the Lakers for AD and a first'), /Which year/);
+  assert.match(await q('Luka to the Lakers for AD and a first'), /Which \w+ first/);
   assert.match(await q('a 2029 first to the Lakers'), /Which team is sending/);
   assert.match(await q('Luka and AD to the Jazz'), /different teams/);
 

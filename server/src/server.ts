@@ -1,3 +1,4 @@
+import { heldPicks } from './draft.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -156,6 +157,13 @@ const server = createServer(async (req, res) => {
     } catch (e) {
       return send(res, 400, { error: e instanceof Error ? e.message : 'Bad request' });
     }
+  }
+
+  // The draft picks some teams hold, for the app's pick chooser: /api/picks?teams=LAL,UTA.
+  // Each pick says whether it can be traded and, when it is conditional, on what.
+  if (req.method === 'GET' && req.url?.startsWith('/api/picks?')) {
+    const ids = (new URL(req.url, 'http://x').searchParams.get('teams') ?? '').split(',').filter((id) => currentLeague.teams[id]);
+    return send(res, 200, { teams: Object.fromEntries(ids.slice(0, 6).map((id) => [id, heldPicks(currentLeague.teams[id], currentLeague)])) });
   }
 
   // One conversational turn. Body: { text, currentProposal?, pending?, date?, daily?, league? }.

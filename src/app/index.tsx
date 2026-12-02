@@ -27,7 +27,7 @@ import {
 } from 'lucide-react-native';
 import { track } from '../analytics';
 import { talk, validate } from '../api';
-import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
+import type { Choice, Evaluation, PendingQuestion, Suggestion, TradeProposal, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
 import { meetsChallenge, openDaily, recordDailyTry, useDaily } from '../daily';
 import { DailyBanner } from '../DailyBanner';
@@ -35,6 +35,7 @@ import { mark } from '../feedback';
 import { Logo } from '../Logo';
 import { useMic } from '../mic';
 import { Orb } from '../Orb';
+import { PickChooser } from '../PickChooser';
 import type { OrbState } from '../Orb';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
@@ -59,6 +60,7 @@ const EXAMPLES = [
   '"Vanderbilt to the Jazz for Josh Green"',
   '"Add Jake LaRavia"',
   '"Swap LaRavia for Hardy"',
+  '"Add a 2032 Lakers first"',
 ];
 
 export default function CapCourtScreen() {
@@ -66,6 +68,8 @@ export default function CapCourtScreen() {
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  // Answers to the question just asked that can be tapped: a team's picks, or teams with room.
+  const [choices, setChoices] = useState<Choice[]>([]);
   const { muted } = useSettings();
 
   const scrollRef = useRef<ScrollView>(null);
@@ -92,6 +96,7 @@ export default function CapCourtScreen() {
   const show = useCallback(
     (you: string, result: TurnResult, reusable = true, daily = reusable) => {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
+      setChoices(result.status === 'clarify' ? (result.options ?? []) : []);
       // How often the app has to ask what was meant: a measure of how well it understands.
       if (result.status === 'clarify') track('clarify_asked', { about: result.pending?.pickYear ? 'pick' : result.pending ? 'name' : 'other' });
       if (result.status === 'validated') {
@@ -114,6 +119,7 @@ export default function CapCourtScreen() {
       if (!said) return;
       stopSpeaking();
       setBusy(true);
+      setChoices([]);
       try {
         show(said, await talk(said, evaluationRef.current?.proposal, pending.current, openDaily()));
       } catch (e) {
@@ -132,6 +138,19 @@ export default function CapCourtScreen() {
       show(suggestion.description, await validate(suggestion.proposal, openDaily()), false, true);
     } catch (e) {
       respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error', false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Checks the trade again after picks were tapped in or out of it. */
+  const changePicks = async (proposal: TradeProposal) => {
+    stopSpeaking();
+    setBusy(true);
+    try {
+      show('Changed the draft picks', await validate(proposal, openDaily()), false, true);
+    } catch (e) {
+      respond('Changed the draft picks', e instanceof Error ? e.message : 'Something went wrong.', 'error', false);
     } finally {
       setBusy(false);
     }
@@ -221,6 +240,7 @@ export default function CapCourtScreen() {
     stopSpeaking();
     mic.cancel();
     pending.current = undefined;
+    setChoices([]);
     setTurns([]);
     setEvaluation(null);
     setTyped('');
@@ -417,6 +437,8 @@ export default function CapCourtScreen() {
                 </View>
               ))}
 
+              <PickChooser evaluation={evaluation} busy={busy} onChange={changePicks} />
+
               {violations.length > 0 && (
                 <View style={styles.section}>
                   <Text style={[styles.sectionTitle, { color: COLORS.danger }]}>WHY IT FAILS</Text>
@@ -486,6 +508,30 @@ export default function CapCourtScreen() {
               {heard || 'Listening…'}
             </Text>
           )}
+          {/* ANSWERS TO TAP: by the text box, so they are in reach however long the trade above is. */}
+          {choices.length > 0 && !busy && !listening && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.choices}
+              contentContainerStyle={styles.choicesRow}
+              keyboardShouldPersistTaps="handled"
+              accessibilityLabel="Answers to tap"
+            >
+              {choices.map((choice) => (
+                <TouchableOpacity
+                  key={choice.say}
+                  style={[styles.choice, { borderColor: theme.accentDark, backgroundColor: theme.accentSoft }]}
+                  onPress={() => void submit(choice.say)}
+                  accessibilityRole="button"
+                  accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
+                >
+                  <Text style={[styles.choiceText, { color: theme.accent }]}>{choice.label}</Text>
+                  {choice.detail ? <Text style={styles.choiceDetail}>{choice.detail}</Text> : null}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
           <View style={styles.dockRow}>
             <TextInput
               ref={inputRef}
@@ -544,6 +590,11 @@ export default function CapCourtScreen() {
 }
 
 const styles = StyleSheet.create({
+  choices: { flexGrow: 0, marginBottom: 10 },
+  choicesRow: { gap: 8, paddingRight: 8 },
+  choice: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  choiceText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  choiceDetail: { fontSize: 10, color: COLORS.textMuted, marginTop: -1 },
   safe: { flex: 1, backgroundColor: COLORS.bg },
   // Centred column on wide screens; full width on a phone.
   container: { flex: 1, paddingHorizontal: 18, width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },

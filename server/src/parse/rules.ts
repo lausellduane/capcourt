@@ -123,6 +123,10 @@ function clean(text: string): string {
     .replace(/'/g, '')
     .replace(/(\d),(?=\d{3})/g, '$1')
     .replace(/\b(?:in exchange for|in return for)\b/g, 'for')
+    // A dump is a one-way send: "dump Green on the Nets", "LaVine to Brooklyn for nothing".
+    .replace(/\b(?:salary[- ])?(?:dumps?|dumping|unloads?|unloading|offloads?|offloading) (.+?) (?:onto|on to|on) /g, 'send $1 to ')
+    .replace(/\bsalary[- ]dumps?\b/g, 'send')
+    .replace(/ for (?:nothing(?: back| in return)?|free)\b/g, '')
     .replace(/[?!]/g, '')
     .replace(/,/g, ' , ')
     .replace(/\s+/g, ' ')
@@ -163,6 +167,33 @@ function splitClauses(text: string): string[] {
   return clauses;
 }
 
+/** "two firsts", "a couple of seconds": how many picks a count in front of them asks for. */
+const COUNTS: Record<string, number> = { both: 2, two: 2, three: 3, four: 4, five: 5, six: 6, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 };
+const COUNTED = /^(?:(two|three|four|five|six|both|[2-6])|(?:a )?(?:couple|pair)(?: of)?) (?!20\d\d)/;
+
+/** One item of a list, as the assets it names: several for "three firsts". */
+function parseAssets(raw: string): Asset[] {
+  const item = raw.trim().replace(/^(?:a|an|the|their|his|that|its|some) /, '');
+  const counted = item.match(COUNTED);
+  if (counted && /\b(?:first|1st|second|2nd)s?\b|\bpicks\b/.test(item)) {
+    const one = parseAsset(item.slice(counted[0].length));
+    if (one.kind === 'pick') return Array.from({ length: counted[1] ? COUNTS[counted[1]] : 2 }, () => ({ ...one }));
+  }
+  return [parseAsset(raw)];
+}
+
+const PICK_WORDS = '(?:(?:first|1st|second|2nd)s?(?:[- ]round(?:ers?)?)?(?: picks?)?)';
+const YEARS = '(?:20\\d\\d(?: ?, ?(?:and )?| and | & )){1,6}20\\d\\d';
+/** "2029, 2031 and 2033 firsts" and "firsts in 2029 and 2031", said out as one pick for each year. */
+function spreadYears(list: string): string {
+  const each = (years: string, words: string) => (years.match(/20\d\d/g) ?? []).map((year) => `${year} ${words}`).join(' and ');
+  return list
+    .replace(new RegExp(`(${YEARS}) ((?:unprotected |future )?${PICK_WORDS})`, 'g'), (_, years: string, words: string) => each(years, words))
+    .replace(new RegExp(`(${PICK_WORDS}) (?:in|from) (${YEARS})`, 'g'), (_, words: string, years: string) => each(years, words));
+}
+
+const SWAP_HELP = "Pick swaps aren't something I can check yet. Say the pick itself, like: a 2030 first.";
+
 function parseAsset(raw: string): Asset {
   const item = raw.trim().replace(/^(?:a|an|the|their|his|that|its|some) /, '');
 
@@ -175,11 +206,13 @@ function parseAsset(raw: string): Asset {
 
   const round = item.match(/\b(first|1st|second|2nd)s?\b/);
   if (round || /\bpicks?\b/.test(item)) {
+    if (/\bswaps?\b|\bswap rights\b/.test(item)) throw new Unclear(SWAP_HELP);
     const year = item.match(/\b(20\d\d)\b/);
     const rest = item
       .replace(/\b20\d\d\b/, '')
       .replace(/\b(?:first|1st|second|2nd)s?\b/, '')
-      .replace(/\b(?:round|rounder|picks?|draft|future|unprotected|protected|in|one|two|three)\b/g, '')
+      .replace(/\b(?:top|lottery)[- ](?:\w+[- ])?protected\b/g, '')
+      .replace(/\b(?:round|rounder|picks?|draft|future|unprotected|protected|lottery|in|one|two|three)\b/g, '')
       .replace(/\s+/g, ' ')
       .trim();
     return {
@@ -194,11 +227,11 @@ function parseAsset(raw: string): Asset {
 }
 
 const parseList = (list: string): Asset[] =>
-  list
+  spreadYears(list)
     .split(/ ?, ?| and | plus | & | along with | as well as /)
     .map((s) => s.replace(/^and /, '').trim())
     .filter(Boolean)
-    .map(parseAsset);
+    .flatMap(parseAssets);
 
 const CONSENT =
   / (?:consents?|agrees?|approves?|oks|okays|is (?:ok|okay|fine|good|cool) with (?:it|that|the trade|the deal)|signs? off|waives? (?:his |her |their |the )?(?:no[- ]trade(?: clause)?|ntc|veto(?: right)?))(?: (?:to|on) (?:it|that|this|the trade|the deal|this trade|being traded|a trade))?(?= |$)/;
@@ -233,8 +266,13 @@ export function createRuleExtractor(): Extractor {
     try {
       const bonus = pullStatements(clean(text), WAIVES_BONUS);
       const consent = pullStatements(bonus.rest, CONSENT);
+      // A pick goes in as it stands today: a protection made up for this trade isn't something the check knows.
+      const notes = /\bprotected\b/.test(consent.rest)
+        ? ["I can't put new protections on a pick yet, so it is checked as it stands today."]
+        : [];
       return {
         transfers: extract(consent.rest, current, league),
+        notes,
         clarification: null,
         consents: consent.who,
         waivedTradeBonuses: bonus.who,
