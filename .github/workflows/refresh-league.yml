@@ -42,7 +42,12 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
 
+      # The voices' speech engine (onnxruntime-node, by way of kokoro-js) tries to
+      # download graphics-card binaries on Linux, and that download is a 404 that
+      # fails the whole install. Nothing here speaks, so it is told to skip them.
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
       # Fails the run (and so publishes nothing) if a page can't be downloaded
       # or the hand-kept pick files don't line up.
