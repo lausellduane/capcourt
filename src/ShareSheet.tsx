@@ -137,38 +137,38 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
           <View style={styles.actions}>
             {withImage && (
               <TouchableOpacity
-                style={[styles.wide, { backgroundColor: theme.accent }]}
+                style={[styles.wide, styles.main, { backgroundColor: theme.accent }]}
                 onPress={async () => setNote(await shareImage(card.current, trade))}
                 accessibilityRole="button"
                 accessibilityLabel="Share as a picture"
               >
-                <ImageIcon size={18} color={theme.onAccent} />
-                <Text style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
+                <ImageIcon size={17} color={theme.onAccent} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
               </TouchableOpacity>
             )}
             {webImage && canShareWebImage(webImage.blob) && (
               <TouchableOpacity
-                style={[styles.wide, { backgroundColor: theme.accent }]}
+                style={[styles.wide, styles.main, { backgroundColor: theme.accent }]}
                 onPress={() => shareWebImage(webImage.blob, trade)}
                 accessibilityRole="button"
                 accessibilityLabel="Share as a picture"
               >
-                <ImageIcon size={18} color={theme.onAccent} />
-                <Text style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
+                <ImageIcon size={17} color={theme.onAccent} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: theme.onAccent }]}>Share picture</Text>
               </TouchableOpacity>
             )}
             {webImage && (
               <TouchableOpacity
-                style={[styles.wide, canShareWebImage(webImage.blob) ? styles.wideQuiet : { backgroundColor: theme.accent }]}
+                style={[styles.wide, canShareWebImage(webImage.blob) ? styles.wideQuiet : [styles.main, { backgroundColor: theme.accent }]]}
                 onPress={async () =>
                   setNote((await copyWebImage(webImage.blob)) ? 'Picture copied.' : "This browser couldn't copy the picture.")
                 }
                 accessibilityRole="button"
                 accessibilityLabel="Copy the picture"
               >
-                <Copy size={18} color={canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent} />
-                <Text style={[styles.wideText, { color: canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent }]}>
-                  Copy picture
+                <Copy size={16} color={canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: canShareWebImage(webImage.blob) ? COLORS.text : theme.onAccent }]}>
+                  {canShareWebImage(webImage.blob) ? 'Copy image' : 'Copy picture'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -179,19 +179,19 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Download the picture"
               >
-                <Download size={18} color={COLORS.text} />
-                <Text style={[styles.wideText, { color: COLORS.text }]}>Download</Text>
+                <Download size={16} color={COLORS.text} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: COLORS.text }]}>Download</Text>
               </TouchableOpacity>
             )}
             {hasShareSheet() && !webImage && (
               <TouchableOpacity
-                style={[styles.wide, withImage ? styles.wideQuiet : { backgroundColor: theme.accent }]}
+                style={[styles.wide, withImage ? styles.wideQuiet : [styles.main, { backgroundColor: theme.accent }]]}
                 onPress={() => openShareSheet(trade)}
                 accessibilityRole="button"
                 accessibilityLabel={withImage ? 'Share as text' : 'More apps'}
               >
-                <Share2 size={18} color={withImage ? COLORS.text : theme.onAccent} />
-                <Text style={[styles.wideText, { color: withImage ? COLORS.text : theme.onAccent }]}>
+                <Share2 size={16} color={withImage ? COLORS.text : theme.onAccent} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: withImage ? COLORS.text : theme.onAccent }]}>
                   {withImage ? 'Share text' : 'More apps'}
                 </Text>
               </TouchableOpacity>
@@ -203,8 +203,8 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Copy the text"
               >
-                <Copy size={18} color={COLORS.text} />
-                <Text style={[styles.wideText, { color: COLORS.text }]}>{webImage ? 'Text' : 'Copy text'}</Text>
+                <Copy size={16} color={COLORS.text} />
+                <Text numberOfLines={1} style={[styles.wideText, { color: COLORS.text }]}>Copy text</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -273,14 +273,17 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   wide: {
     flex: 1,
-    minWidth: 96,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 5,
     height: 46,
+    paddingHorizontal: 4,
     borderRadius: 23,
   },
+  // The one thing most people came to do: a row of its own, above the rest.
+  main: { flexBasis: '100%', gap: 8 },
   wideQuiet: { backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.cardBorder },
-  wideText: { fontSize: 14, fontWeight: '700' },
+  wideText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
 });

@@ -7,7 +7,8 @@
  */
 import { Platform } from 'react-native';
 import type { SavedTrade } from './saved';
-import { colorOf, sidesOf } from './TradeCards';
+import { INNER_C, LOGO_GOLD, LOGO_WHITE, OUTER_C } from './Logo';
+import { BRAND_GAP, BRAND_MARK, colorOf, sidesOf } from './TradeCards';
 import type { TeamSide } from './TradeCards';
 
 export interface CardImage {
@@ -180,7 +181,7 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
     }
   }
 
-  // Footer: the verdict on the left, the app's name on the right.
+  // Footer: the verdict on the left, the app's mark and name on the right.
   const verdict = trade.valid ? '#22c55e' : '#ef4444';
   const centre = artHeight + FOOTER / 2;
   ctx.strokeStyle = verdict;
@@ -209,13 +210,26 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
     artHeight + PAD_TOP - PAD_TOP,
     'left',
   );
-  write(
-    ctx,
-    [{ text: 'Cap Court', font: `800 15px ${FONT}`, color: '#fff', height: FOOTER - PAD_TOP * 2, spacing: -0.3 }],
-    WIDTH - PAD_X,
-    artHeight,
-    'right',
-  );
+  const name = { text: 'Cap Court', font: `800 15px ${FONT}`, color: '#fff', height: FOOTER - PAD_TOP * 2, spacing: -0.3 };
+  write(ctx, [name], WIDTH - PAD_X, artHeight, 'right');
+  // The mark sits just left of the name. It is drawn on a 120-unit grid, a little right of that grid's middle.
+  ctx.font = name.font;
+  const nameWidth = ctx.measureText(name.text).width;
+  if (typeof Path2D !== 'undefined') {
+    ctx.save();
+    ctx.translate(WIDTH - PAD_X - nameWidth - BRAND_GAP - BRAND_MARK, centre - BRAND_MARK / 2);
+    ctx.scale(BRAND_MARK / 120, BRAND_MARK / 120);
+    ctx.translate(-6.5, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = LOGO_WHITE;
+    ctx.lineWidth = 15;
+    ctx.stroke(new Path2D(OUTER_C));
+    ctx.strokeStyle = LOGO_GOLD;
+    ctx.lineWidth = 13;
+    ctx.stroke(new Path2D(INNER_C));
+    ctx.restore();
+  }
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return null;

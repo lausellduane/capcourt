@@ -21,6 +21,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Share2, Trash2, XCircle } from
 import { CapPicture } from './CapPicture';
 import type { Theme } from './favorite';
 import { PressScale } from './flair';
+import { Logo } from './Logo';
 import type { SavedTrade } from './saved';
 import { TEAMS } from './teams';
 import { COLORS } from './theme';
@@ -256,7 +257,11 @@ export const ShareCard = React.forwardRef<View, ShareCardProps>(function ShareCa
       <TradeArt trade={trade} width={SHARE_CARD_WIDTH} />
       <View style={styles.footer}>
         <Verdict trade={trade} long />
-        <Text style={styles.wordmark}>Cap Court</Text>
+        {/* The mark and the name, so a card passed around says where it came from. */}
+        <View style={styles.brand}>
+          <Logo size={BRAND_MARK} />
+          <Text style={styles.wordmark}>Cap Court</Text>
+        </View>
       </View>
     </View>
   );
@@ -377,6 +382,10 @@ export function TradeCarousel({ trades, theme, showCap, onOpen, onRemove, onShar
   );
 }
 
+/** The logo beside the name on a shared card, and the space between them. The web picture draws the same. */
+export const BRAND_MARK = 20;
+export const BRAND_GAP = 6;
+
 const styles = StyleSheet.create({
   carousel: { flex: 1 },
   card: {
@@ -423,6 +432,7 @@ const styles = StyleSheet.create({
   verdict: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   verdictText: { fontSize: 12, fontWeight: '700' },
   savedOn: { color: 'rgba(255,255,255,0.65)', fontSize: 11 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: BRAND_GAP, flexShrink: 0 },
   wordmark: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: -0.3 },
   buttons: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   iconButton: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
