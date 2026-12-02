@@ -9,7 +9,8 @@
     "typecheck": "tsc -p .",
     "update-league": "node scripts/update-league.mjs",
     "eval:corpus": "node --env-file-if-exists=.env.local eval/make-corpus.ts",
-    "eval:run": "node --env-file-if-exists=.env.local eval/run-eval.ts"
+    "eval:run": "node --env-file-if-exists=.env.local eval/run-eval.ts",
+    "eval:mishearings": "node --env-file-if-exists=.env.local eval/make-mishearings.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

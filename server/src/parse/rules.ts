@@ -1,3 +1,4 @@
+import { MISHEARINGS } from '../data/mishearings-2026-27.ts';
 import type { League, TeamId, TradeProposal } from '../types.ts';
 import type { Extractor } from './claude.ts';
 import { ALL_IN_TRADE } from './interpret.ts';
@@ -102,6 +103,16 @@ const PLAIN_WORDS = new Set(
 const SUFFIX_WORDS = new Set(['jr', 'junior', 'sr', 'senior', 'ii', 'iii', 'iv']);
 /** Team abbreviations that are also English words ("was", "den", "min") only count when said as a name. */
 const SPOKEN_ABBREVIATIONS = new Set(['okc', 'gsw', 'nyk', 'nola', 'dc']);
+
+/** Whether the parser already takes a word for an ordinary one: a direction, a verb of trading, or filler. */
+export const isOrdinaryWord = (word: string) =>
+  PLAIN_WORDS.has(word) ||
+  TO_WORDS.has(word) ||
+  FROM_WORDS.has(word) ||
+  FOR_WORDS.has(word) ||
+  GET_WORDS.has(word) ||
+  SEND_WORDS.has(word) ||
+  SUFFIX_WORDS.has(word);
 
 function clean(text: string): string {
   let t = text
@@ -248,6 +259,42 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     })),
   );
   type Known = (typeof everyone)[number];
+
+  // Names the recognizer wrote as other words are put back first, where the table of mishearings knows
+  // them: "rudy go bear" becomes Rudy Gobert before anything else looks at the sentence. Every entry in
+  // the table was checked to mean one player only.
+  {
+    const words = text.split(' ');
+    const out: string[] = [];
+    for (let i = 0; i < words.length; ) {
+      let hit: { length: number; name: string; stop: string } | undefined;
+      for (let n = Math.min(5, words.length - i); n >= 1 && !hit; n--) {
+        const chunk = words.slice(i, i + n);
+        // Not across a comma or a full stop, though the last word may end a sentence.
+        if (chunk.some((w, k) => w === ',' || (w.includes('.') && k < n - 1))) continue;
+        const id = MISHEARINGS[normalize(chunk.join(' '))];
+        const player = id ? everyone.find((m) => m.player.id === id) : undefined;
+        if (player) hit = { length: n, name: player.words.join(' '), stop: chunk[n - 1].endsWith('.') ? '.' : '' };
+      }
+      if (hit) {
+        // A misheard last name often follows a first name heard nearly right: "Nick" before "bat tum",
+        // "Lowry" before "Markanen". That word is part of the same man, not somebody else.
+        const first = hit.name.split(' ')[0];
+        const before = out[out.length - 1] ?? '';
+        const alike =
+          before.slice(0, 3) === first.slice(0, 3) ||
+          editDistance(before, first) <= 2 ||
+          (soundCode(before).length >= 2 && soundCode(before) === soundCode(first) && before[0] === first[0]);
+        if (before && /^[a-z]+$/.test(before) && !isOrdinaryWord(before) && !resolveTeam(before) && alike) out.pop();
+        out.push(hit.name + hit.stop);
+        i += hit.length;
+      } else {
+        out.push(words[i++]);
+      }
+    }
+    text = out.join(' ');
+  }
+
   /** Whether `said` are words of `name`, in order: "trey murphy" and "murphy" both are of "trey murphy". */
   const within = (said: string[], name: string[], same: (a: string, b: string) => boolean) => {
     let at = 0;
