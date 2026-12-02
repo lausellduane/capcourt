@@ -739,6 +739,8 @@ test('who is it: the clues describe the player, and guesses are judged by name',
       assert.ok(!clue.includes(team.name) && !clue.includes(puzzle.answer.name), clue);
     }
     assert.deepEqual(whoGuess(currentLeague, puzzle.id, puzzle.answer.name), { result: 'right' });
+    // The two hardest levels aren't told his conference up front.
+    assert.equal(/Conference/.test(puzzle.clues[0]), level === 'rookie' || level === 'pro', puzzle.clues[0]);
   }
   // Rookie keeps to the best paid.
   assert.ok(whoPuzzle(currentLeague, '2026-11-30', random, 'rookie').answer.salary >= 28_000_000);

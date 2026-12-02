@@ -1,7 +1,7 @@
 /**
  * The "who is it?" game: a player is described a clue at a time, from his
- * team's place against the cap down to his initials, and the fewer clues it
- * takes to name him the better.
+ * place on a kind of team down to his initials, and the fewer clues it takes
+ * to name him the better.
  */
 import { capBefore } from './capView.ts';
 import type { Zone } from './capView.ts';
@@ -28,7 +28,34 @@ const ZONE_CLUE: Record<Zone, string> = {
   second: 'is over the second apron',
 };
 
-const ORDINAL = ['highest', 'second-highest', 'third-highest', 'fourth-highest', 'fifth-highest'];
+const ORDINAL = [
+  'highest',
+  'second-highest',
+  'third-highest',
+  'fourth-highest',
+  'fifth-highest',
+  'sixth-highest',
+  'seventh-highest',
+  'eighth-highest',
+  'ninth-highest',
+  'tenth-highest',
+];
+
+/** Each division's teams; the first three divisions are the East. */
+const DIVISIONS: [name: string, teams: string[]][] = [
+  ['Atlantic', ['BOS', 'BKN', 'NYK', 'PHI', 'TOR']],
+  ['Central', ['CHI', 'CLE', 'DET', 'IND', 'MIL']],
+  ['Southeast', ['ATL', 'CHA', 'MIA', 'ORL', 'WAS']],
+  ['Northwest', ['DEN', 'MIN', 'OKC', 'POR', 'UTA']],
+  ['Pacific', ['GSW', 'LAC', 'LAL', 'PHX', 'SAC']],
+  ['Southwest', ['DAL', 'HOU', 'MEM', 'NOP', 'SAS']],
+];
+
+/** Where a team plays, or nothing for a team that isn't one of the thirty. */
+function placeOf(teamId: string): { conference: string; division: string } | undefined {
+  const at = DIVISIONS.findIndex(([, teams]) => teams.includes(teamId));
+  return at < 0 ? undefined : { conference: at < 3 ? 'Eastern' : 'Western', division: DIVISIONS[at][0] };
+}
 
 const millions = (n: number) => `$${(n / 1e6).toFixed(1)}M`;
 
@@ -43,8 +70,24 @@ function zoneOf(team: TeamState, league: League): Zone {
   }).zone;
 }
 
-/** The clues for a player, vaguest first. Each one narrows it down; the last all but gives him away. */
-export function cluesFor(player: Player, team: TeamState, league: League, date: string): string[] {
+/**
+ * The clues for a player, vaguest first. Each one narrows it down; the last all but gives him away.
+ *
+ * The first is already a fair guess for someone who knows the league: his
+ * conference, where his team sits against the cap, and where he ranks on its
+ * payroll together leave a handful of players. The second, his pay to within
+ * $5M, usually leaves one or two.
+ *
+ * The two hardest levels aren't told the conference in the first clue, which
+ * about doubles who it could be; the division, third, still gives it later.
+ */
+export function cluesFor(
+  player: Player,
+  team: TeamState,
+  league: League,
+  date: string,
+  level: LevelId = 'pro',
+): string[] {
   const paid = team.roster.filter((p) => !p.twoWay).sort((a, b) => b.salary - a.salary);
   const rank = paid.findIndex((p) => p.id === player.id);
   const low = Math.floor(player.salary / 5e6) * 5;
@@ -62,12 +105,14 @@ export function cluesFor(player: Player, team: TeamState, league: League, date: 
     .filter((word) => /^[A-Za-z]/.test(word))
     .map((word) => `${word[0].toUpperCase()}.`)
     .join(' ');
+  const place = placeOf(team.id);
+  const standing = rank < ORDINAL.length ? `the ${ORDINAL[rank]}-paid player` : 'outside the ten best-paid players';
+  const conference = level === 'allstar' || level === 'hof' ? undefined : place?.conference;
+  const kind = conference ? `${conference === 'Eastern' ? 'an' : 'a'} ${conference} Conference team` : 'a team';
   return [
-    `His team ${ZONE_CLUE[zoneOf(team, league)]}.`,
-    rank < ORDINAL.length
-      ? `He is the ${ORDINAL[rank]}-paid player on his team.`
-      : `He is outside the five best-paid players on his team.`,
+    `He is ${standing} on ${kind} that ${ZONE_CLUE[zoneOf(team, league)]}.`,
     `He earns between $${low}M and $${low + 5}M this season.${quirk}`,
+    place ? `His team plays in the ${place.division} Division.` : `His team has ${paid.length} players on standard contracts.`,
     `He earns ${millions(player.salary)}.`,
     `He plays for the ${team.name}.`,
     `His initials are ${initials}`,
@@ -87,7 +132,7 @@ export function whoPuzzle(
   const { player, team } = pool[Math.floor(random() * pool.length)];
   return {
     id: player.id,
-    clues: cluesFor(player, team, league, date),
+    clues: cluesFor(player, team, league, date, level),
     answer: { name: player.name, team: team.name, salary: player.salary },
   };
 }

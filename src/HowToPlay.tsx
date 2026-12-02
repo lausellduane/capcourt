@@ -46,7 +46,7 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
     title: 'Who is it?',
     goal: 'A player is described one clue at a time. Name him in as few clues as you can.',
     rules: [
-      { Icon: UserSearch, title: 'The clues', text: "They start vague, with where his team sits against the cap, and end with his team and his initials. There are six." },
+      { Icon: UserSearch, title: 'The clues', text: "The first says what kind of team he is on and where he ranks on its payroll; All-Star and Hall of Fame leave his conference out of it. Then come his pay, his division, his exact salary, his team and his initials. There are six." },
       { Icon: Mic, title: 'Name him', text: 'Say or type his name. A wrong name shows the next clue. A name the app does not know, or one that fits several players, costs nothing.' },
       { Icon: Star, title: 'Points', text: 'Six points for naming him on the first clue, one fewer for each clue after it. Giving up scores nothing and ends your streak.' },
       { Icon: Flame, title: 'Levels', text: 'Rookie is only the best-paid stars. Each level up adds less well-paid players; Hall of Famer can be anyone on a standard contract.' },
