@@ -3,7 +3,7 @@
  * it has reached. Kept apart from the games' own scores, so resetting a score
  * never takes a title away. Stored on the device only.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { track } from './analytics';
 import { reportTitle } from './board';
@@ -18,10 +18,10 @@ interface State {
   loaded: boolean;
 }
 
-const STORAGE_KEY = 'trademic.career.v1';
+const STORAGE_KEY = 'capcourt.career.v1';
 // Where the games' results by day and the daily challenge's history are kept; read once, to start a career off.
-const DAYS_KEY = 'trademic.days.v1';
-const DAILY_KEY = 'trademic.daily.v1';
+const DAYS_KEY = 'capcourt.days.v1';
+const DAILY_KEY = 'capcourt.daily.v1';
 
 let state: State = { xp: 0, seen: 0, loaded: false };
 const listeners = new Set<() => void>();

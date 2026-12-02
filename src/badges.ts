@@ -2,7 +2,7 @@
  * Badges: one-off feats across the games, each earned once and kept for good.
  * Resetting a game's score doesn't take one away. Stored on the device only.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import {
   ArrowUpDown,
@@ -67,7 +67,7 @@ interface State {
   loaded: boolean;
 }
 
-const STORAGE_KEY = 'trademic.badges.v1';
+const STORAGE_KEY = 'capcourt.badges.v1';
 
 let state: State = { earned: {}, fresh: [], loaded: false };
 const listeners = new Set<() => void>();
@@ -99,12 +99,12 @@ const anyLevel = <T>(scores: ByLevel<T>, has: (score: Partial<T>) => boolean) =>
  */
 async function backdated(): Promise<BadgeId[]> {
   const [daily, stats, quiz, fix, higher, challenge] = await Promise.all([
-    read<{ history: Record<string, { solvedIn: number | null }>; bestStreak: number; solved: number }>('trademic.daily.v1'),
-    read<{ best: number }>('trademic.stats.v1'),
-    read<ByLevel<{ best: number; wins: number }>>('trademic.quiz.v2'),
-    read<ByLevel<{ best: number }>>('trademic.fix.v2'),
-    read<ByLevel<{ best: number }>>('trademic.higher.v2'),
-    read<{ won: number }>('trademic.challenge.v1'),
+    read<{ history: Record<string, { solvedIn: number | null }>; bestStreak: number; solved: number }>('capcourt.daily.v1'),
+    read<{ best: number }>('capcourt.stats.v1'),
+    read<ByLevel<{ best: number; wins: number }>>('capcourt.quiz.v2'),
+    read<ByLevel<{ best: number }>>('capcourt.fix.v2'),
+    read<ByLevel<{ best: number }>>('capcourt.higher.v2'),
+    read<{ won: number }>('capcourt.challenge.v1'),
   ]);
   const days = Object.values(daily.history ?? {});
   const held: [BadgeId, boolean][] = [

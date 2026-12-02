@@ -27,7 +27,7 @@ export interface FixScore {
 }
 
 const EMPTY: FixScore = { fixed: 0, gaveUp: 0, streak: 0, best: 0, firstTry: 0, stars: 0, peeks: 0, unaided: 0 };
-const store = levelScores('trademic.fix.v2', EMPTY, 'trademic.fix.v1');
+const store = levelScores('capcourt.fix.v2', EMPTY, 'capcourt.fix.v1');
 
 /**
  * Three stars for fixing it in as few tries as it has changes to make, two

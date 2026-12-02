@@ -18,7 +18,7 @@ export interface HigherScore {
 }
 
 const EMPTY: HigherScore = { right: 0, wrong: 0, streak: 0, best: 0, runs: 0 };
-const store = levelScores('trademic.higher.v2', EMPTY, 'trademic.higher.v1');
+const store = levelScores('capcourt.higher.v2', EMPTY, 'capcourt.higher.v1');
 
 /** Counts an answer and returns the run it leaves. */
 export function recordHigher(level: LevelId, correct: boolean): number {

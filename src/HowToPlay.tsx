@@ -2,7 +2,7 @@
  * How each game on the Play tab works, in a few lines, on a card in the middle of the screen. Shown by itself the
  * first time a game is opened, and from the "?" by its title after that.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowUpDown, Briefcase, CircleDollarSign, Handshake, Swords, Target, UserSearch, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
@@ -98,7 +98,7 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
   },
 };
 
-const seenKey = (game: Game) => `trademic.rules.seen.${game}`;
+const seenKey = (game: Game) => `capcourt.rules.seen.${game}`;
 
 /** The "?" button for a game, and the card it opens. */
 export function HowToPlay({ game }: { game: Game }) {

@@ -19,7 +19,7 @@ export interface BlitzScore {
 }
 
 const EMPTY: BlitzScore = { rounds: 0, best: 0, last: 0, right: 0, wrong: 0 };
-const store = levelScores('trademic.blitz.v2', EMPTY, 'trademic.blitz.v1');
+const store = levelScores('capcourt.blitz.v2', EMPTY, 'capcourt.blitz.v1');
 
 /**
  * A round's points: one for each right call, less one for each wrong one, so

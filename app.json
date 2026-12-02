@@ -1,12 +1,12 @@
 {
   "expo": {
     "name": "Cap Court",
-    "slug": "trademic",
+    "slug": "capcourt",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "trademic",
+    "scheme": "capcourt",
     "description": "Record NBA trade ideas with your voice. AI instantly validates them against the CBA, salaries, and team cap sheets.",
     "ios": {
       "supportsTablet": true,

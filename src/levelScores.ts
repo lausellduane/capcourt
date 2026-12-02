@@ -3,7 +3,7 @@
  * with levels keeps its score this way: a run on Rookie says nothing about
  * Hall of Famer.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';

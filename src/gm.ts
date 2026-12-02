@@ -19,7 +19,7 @@ export interface GmScore {
 }
 
 const EMPTY: GmScore = { won: 0, lost: 0, streak: 0, best: 0, stars: 0, hints: 0 };
-const store = levelScores('trademic.gm.v1', EMPTY);
+const store = levelScores('capcourt.gm.v1', EMPTY);
 
 /** Three stars for doing it in as few trades as the server needed, two for one more, one after that. */
 export const gmStars = (trades: number, par: number) => (trades <= par ? 3 : trades === par + 1 ? 2 : 1);

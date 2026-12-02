@@ -3,7 +3,7 @@
  * guessed and trades fixed. The games keep their own running scores; this is
  * only the same results filed by date. Stored on the device only.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import type { LevelId } from '../server/src/levels';
 import { earn } from './career';
@@ -43,7 +43,7 @@ export interface DayTally {
 
 export type Tallied = keyof DayTally;
 
-const STORAGE_KEY = 'trademic.days.v1';
+const STORAGE_KEY = 'capcourt.days.v1';
 export const NO_GAMES: DayTally = {
   legal: 0, illegal: 0, right: 0, wrong: 0, fixed: 0, gaveUp: 0, higherRight: 0, higherWrong: 0, blitzRight: 0,
   blitzWrong: 0,

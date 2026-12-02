@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useMemo, useSyncExternalStore } from 'react';
 import { LOOKS, ORBS } from './rewards';
 import { useSettings } from './settings';
@@ -6,7 +6,7 @@ import { TEAMS } from './teams';
 import type { TeamColors } from './teams';
 import { COLORS } from './theme';
 
-const STORAGE_KEY = 'trademic.favorite-team.v1';
+const STORAGE_KEY = 'capcourt.favorite-team.v1';
 /** Stored when the user chose to keep the default colours, so they aren't asked again. */
 const NO_TEAM = 'none';
 

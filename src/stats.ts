@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { track } from './analytics';
 import type { TradeProposal } from './api';
@@ -20,7 +20,7 @@ export interface Stats {
   recent: string[];
 }
 
-const STORAGE_KEY = 'trademic.stats.v1';
+const STORAGE_KEY = 'capcourt.stats.v1';
 const EMPTY: Stats = { legal: 0, illegal: 0, streak: 0, best: 0, recent: [] };
 /** How many trades back a repeat is still recognised. */
 const REMEMBERED = 80;

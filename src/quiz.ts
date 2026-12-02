@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
@@ -26,9 +26,9 @@ export interface QuizScore {
 /** Each level keeps its own score: a streak on Rookie says nothing about Hall of Famer. */
 export type QuizScores = Record<LevelId, QuizScore>;
 
-const STORAGE_KEY = 'trademic.quiz.v2';
+const STORAGE_KEY = 'capcourt.quiz.v2';
 /** Where the single score was kept before there were levels. */
-const OLD_KEY = 'trademic.quiz.v1';
+const OLD_KEY = 'capcourt.quiz.v1';
 const EMPTY: QuizScore = { right: 0, wrong: 0, streak: 0, best: 0, hints: 0, unaided: 0, wins: 0, losses: 0 };
 const blank = (): QuizScores =>
   Object.fromEntries(LEVELS.map((level) => [level.id, EMPTY])) as QuizScores;

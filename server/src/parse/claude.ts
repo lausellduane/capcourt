@@ -41,11 +41,11 @@ function rosterText(league: League): string {
 
 /**
  * Picking names out of a sentence is light work, so the smallest, cheapest
- * model does it. Set TRADEMIC_CLAUDE_MODEL to try a larger one. A request the
+ * model does it. Set CAPCOURT_CLAUDE_MODEL to try a larger one (TRADEMIC_CLAUDE_MODEL, its old name, still works). A request the
  * model declines is not retried elsewhere (this model has no server-side
  * fallback): it is reported as an error, and the caller keeps its own answer.
  */
-export const MODEL = process.env.TRADEMIC_CLAUDE_MODEL || 'claude-haiku-5-5';
+export const MODEL = process.env.CAPCOURT_CLAUDE_MODEL || process.env.TRADEMIC_CLAUDE_MODEL || 'claude-haiku-5-5';
 
 export interface ClaudeOptions {
   /** A model other than the one the app uses, for comparing them. */

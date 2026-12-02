@@ -6,7 +6,7 @@
  * An answer is sent as a usage event, so nothing is asked of a player who has
  * turned usage data off, or in a build with nowhere to send it.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { ANALYTICS_AVAILABLE, track } from './analytics';
 import { getSettings } from './settings';
@@ -54,7 +54,7 @@ interface State extends Kept {
   byHand: boolean;
 }
 
-const STORAGE_KEY = 'trademic.checkin.v1';
+const STORAGE_KEY = 'capcourt.checkin.v1';
 const EMPTY: Kept = { uses: 0, lastAsked: null, answered: false, reviewAsks: 0, lastReviewAsk: null, reviewed: false };
 
 let state: State = { ...EMPTY, loaded: false, open: false, byHand: false };

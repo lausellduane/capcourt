@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { setAnalyticsAllowed, track } from './analytics';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_LEVEL } from '../server/src/levels';
@@ -34,7 +34,7 @@ export interface Settings {
   orb: string;
 }
 
-const STORAGE_KEY = 'trademic.settings.v1';
+const STORAGE_KEY = 'capcourt.settings.v1';
 const DEFAULTS: Settings = {
   capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, analytics: true, level: DEFAULT_LEVEL,
   blitzLevel: DEFAULT_LEVEL,

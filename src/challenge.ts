@@ -4,7 +4,7 @@
  * to beat. Nothing is stored anywhere but on each player's own phone.
  */
 import { award } from './badges';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
@@ -81,7 +81,7 @@ export interface ChallengeScore {
   best: number;
 }
 
-const STORAGE_KEY = 'trademic.challenge.v1';
+const STORAGE_KEY = 'capcourt.challenge.v1';
 const EMPTY: ChallengeScore = { played: 0, won: 0, lost: 0, tied: 0, best: 0 };
 
 let score = EMPTY;

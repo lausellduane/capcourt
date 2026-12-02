@@ -222,7 +222,7 @@ const BLANK_COMPOSE: Record<string, string> = {
   instagram: 'https://www.instagram.com/',
 };
 
-const fileOf = (blob: Blob) => new File([blob], 'trademic-trade.png', { type: 'image/png' });
+const fileOf = (blob: Blob) => new File([blob], 'capcourt-trade.png', { type: 'image/png' });
 
 /** Whether this browser can hand a picture to its own share menu (most phones; some desktops). */
 export function canShareWebImage(blob: Blob): boolean {
@@ -256,7 +256,7 @@ export async function copyWebImage(blob: Blob): Promise<boolean> {
 export function downloadWebImage(url: string): void {
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'trademic-trade.png';
+  link.download = 'capcourt-trade.png';
   document.body.appendChild(link);
   link.click();
   link.remove();

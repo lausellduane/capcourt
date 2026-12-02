@@ -3,7 +3,7 @@
  * the name the player chose. Until a name is chosen nothing is sent; after
  * that, only the name and best scores are.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { track } from './analytics';
 import { boardDaily, boardJoin, boardLeave, boardScore, boardTitle } from './api';
@@ -16,7 +16,7 @@ interface Identity {
   name: string | null;
 }
 
-const STORAGE_KEY = 'trademic.board.v1';
+const STORAGE_KEY = 'capcourt.board.v1';
 
 function newId(): string {
   const bytes = new Uint8Array(16);

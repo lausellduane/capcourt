@@ -1,5 +1,5 @@
 import { track } from './analytics';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useSyncExternalStore } from 'react';
 import { validate } from './api';
 import type { Evaluation, TradeLeg, TradeProposal, ValidationResult } from './api';
@@ -23,7 +23,7 @@ export type CapSnapshot = Pick<ValidationResult, 'teams' | 'lines'>;
 const snapshot = (result: ValidationResult): CapSnapshot | undefined =>
   result.lines && result.teams.length > 0 ? { teams: result.teams, lines: result.lines } : undefined;
 
-const STORAGE_KEY = 'trademic.saved-trades.v1';
+const STORAGE_KEY = 'capcourt.saved-trades.v1';
 
 let trades: SavedTrade[] = [];
 const listeners = new Set<() => void>();

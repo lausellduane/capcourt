@@ -11,14 +11,14 @@
  * it off in Settings. Events go straight to PostHog's capture API, so there
  * is no native code and nothing to rebuild.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { AppState, Dimensions, Platform } from 'react-native';
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '';
 /** PostHog's US cloud unless told otherwise; the EU one is https://eu.i.posthog.com. */
 const HOST = (process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com').replace(/\/+$/, '');
 
-const STORAGE_KEY = 'trademic.analytics.v1';
+const STORAGE_KEY = 'capcourt.analytics.v1';
 /** Events are sent together: when this many are waiting, or after this long. */
 const FLUSH_AT = 20;
 const FLUSH_EVERY = 10_000;
@@ -124,7 +124,7 @@ export function track(event: string, properties: Properties = {}): void {
       ...properties,
       $session_id: session.id,
       $screen_name: screenName || undefined,
-      $lib: 'trademic',
+      $lib: 'capcourt',
       platform: Platform.OS,
       ...deviceFacts(),
       // Events are counted, not gathered into a profile of a person.

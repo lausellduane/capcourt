@@ -235,7 +235,7 @@ function parsePage(html, code, extras) {
 }
 
 async function download() {
-  const dir = mkdtempSync(join(tmpdir(), 'trademic-payroll-'));
+  const dir = mkdtempSync(join(tmpdir(), 'capcourt-payroll-'));
   const pages = [
     ...PAGES.map((code) => [code, `https://www.basketball-reference.com/contracts/${code}.html`]),
     ...Object.entries(EXTRA_PAGES),

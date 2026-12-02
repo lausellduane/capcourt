@@ -23,9 +23,10 @@ import type { League, TradeProposal } from './types.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
-// The leaderboard's file. TRADEMIC_DATA_DIR moves it, for a host that keeps data somewhere of its own.
+// The leaderboard's file. CAPCOURT_DATA_DIR moves it, for a host that keeps data somewhere of its own.
+// TRADEMIC_DATA_DIR, the variable's old name, is still read, so a server started with the old settings keeps its data.
 const board = openBoard(
-  `${process.env.TRADEMIC_DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url))}/leaderboard.db`,
+  `${process.env.CAPCOURT_DATA_DIR ?? process.env.TRADEMIC_DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url))}/leaderboard.db`,
 );
 const MAX_BODY = 1_000_000;
 

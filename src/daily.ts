@@ -2,7 +2,7 @@
  * The daily challenge on this device: today's challenge once fetched, how
  * many tries it has taken, and the run of days solved.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AsyncStorage } from './storage';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { DailyChallenge } from '../server/src/dailyChallenge';
 import { API_URL } from './api';
@@ -52,7 +52,7 @@ interface State extends Progress {
   cheers: number;
 }
 
-const STORAGE_KEY = 'trademic.daily.v1';
+const STORAGE_KEY = 'capcourt.daily.v1';
 const EMPTY: Progress = {
   history: {},
   date: null,

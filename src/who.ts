@@ -18,7 +18,7 @@ export interface WhoScore {
 }
 
 const EMPTY: WhoScore = { right: 0, wrong: 0, streak: 0, best: 0, points: 0 };
-const store = levelScores('trademic.who.v1', EMPTY);
+const store = levelScores('capcourt.who.v1', EMPTY);
 
 /** What naming him is worth after seeing `shown` of `clues` clues: the lot on the first, one on the last. */
 export const whoPoints = (shown: number, clues: number) => Math.max(1, clues - shown + 1);
