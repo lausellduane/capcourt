@@ -70,6 +70,9 @@ export default function CapCourtScreen() {
   const [busy, setBusy] = useState(false);
   // Answers to the question just asked that can be tapped: a team's picks, or teams with room.
   const [choices, setChoices] = useState<Choice[]>([]);
+  // When the question wants several of them ("which 2 firsts?"): how many, and the ones marked so far.
+  const [wanted, setWanted] = useState(1);
+  const [marked, setMarked] = useState<string[]>([]);
   const { muted } = useSettings();
 
   const scrollRef = useRef<ScrollView>(null);
@@ -97,6 +100,8 @@ export default function CapCourtScreen() {
     (you: string, result: TurnResult, reusable = true, daily = reusable) => {
       pending.current = result.status === 'clarify' ? result.pending : undefined;
       setChoices(result.status === 'clarify' ? (result.options ?? []) : []);
+      setWanted(result.status === 'clarify' ? (result.choose ?? 1) : 1);
+      setMarked([]);
       // How often the app has to ask what was meant: a measure of how well it understands.
       if (result.status === 'clarify') track('clarify_asked', { about: result.pending?.pickYear ? 'pick' : result.pending ? 'name' : 'other' });
       if (result.status === 'validated') {
@@ -510,27 +515,58 @@ export default function CapCourtScreen() {
           )}
           {/* ANSWERS TO TAP: by the text box, so they are in reach however long the trade above is. */}
           {choices.length > 0 && !busy && !listening && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.choices}
-              contentContainerStyle={styles.choicesRow}
-              keyboardShouldPersistTaps="handled"
-              accessibilityLabel="Answers to tap"
-            >
-              {choices.map((choice) => (
+            <View style={styles.choicesBar}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.choices}
+                contentContainerStyle={styles.choicesRow}
+                keyboardShouldPersistTaps="handled"
+                accessibilityLabel={wanted > 1 ? `Answers to tap: choose ${wanted}` : 'Answers to tap'}
+              >
+                {choices.map((choice) => {
+                  const on = marked.includes(choice.say);
+                  return (
+                    <TouchableOpacity
+                      key={choice.say}
+                      style={[
+                        styles.choice,
+                        { borderColor: theme.accentDark, backgroundColor: theme.accentSoft },
+                        on && { borderColor: theme.accent, backgroundColor: theme.accent },
+                      ]}
+                      // One answer wanted: a tap sends it. Several: a tap marks it, and the button beside sends them together.
+                      onPress={() =>
+                        wanted > 1
+                          ? setMarked((now) => (on ? now.filter((say) => say !== choice.say) : [...now, choice.say].slice(-wanted)))
+                          : void submit(choice.say)
+                      }
+                      accessibilityRole={wanted > 1 ? 'checkbox' : 'button'}
+                      accessibilityState={wanted > 1 ? { checked: on } : undefined}
+                      accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
+                    >
+                      <Text style={[styles.choiceText, { color: on ? theme.onAccent : theme.accent }]}>{choice.label}</Text>
+                      {choice.detail ? (
+                        <Text style={[styles.choiceDetail, on && { color: theme.onAccent }]}>{choice.detail}</Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              {wanted > 1 && (
                 <TouchableOpacity
-                  key={choice.say}
-                  style={[styles.choice, { borderColor: theme.accentDark, backgroundColor: theme.accentSoft }]}
-                  onPress={() => void submit(choice.say)}
+                  style={[styles.choicesDone, { backgroundColor: theme.accent }, marked.length < wanted && { opacity: 0.45 }]}
+                  onPress={() => void submit(marked.join(' and '))}
+                  disabled={marked.length < wanted}
                   accessibilityRole="button"
-                  accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
+                  accessibilityLabel={marked.length < wanted ? `Choose ${wanted - marked.length} more` : `Use these ${wanted}`}
                 >
-                  <Text style={[styles.choiceText, { color: theme.accent }]}>{choice.label}</Text>
-                  {choice.detail ? <Text style={styles.choiceDetail}>{choice.detail}</Text> : null}
+                  {marked.length >= wanted && <CheckCircle2 size={16} color={theme.onAccent} />}
+                  <Text style={[styles.choicesDoneText, { color: theme.onAccent }]}>
+                    {marked.length < wanted ? `${marked.length} of ${wanted}` : 'Add'}
+                  </Text>
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
+              )}
+            </View>
           )}
           <View style={styles.dockRow}>
             <TextInput
@@ -590,7 +626,11 @@ export default function CapCourtScreen() {
 }
 
 const styles = StyleSheet.create({
-  choices: { flexGrow: 0, marginBottom: 10 },
+  choicesBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  choices: { flexGrow: 0, flexShrink: 1 },
+  // Squarer than the answers beside it, so it reads as the button that sends them.
+  choicesDone: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 12, flexShrink: 0 },
+  choicesDoneText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   choicesRow: { gap: 8, paddingRight: 8 },
   choice: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   choiceText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },

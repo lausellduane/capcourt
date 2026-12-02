@@ -43,6 +43,8 @@ export type TurnResult =
       pending?: PendingQuestion;
       /** Ready-made answers to tap: `say` is sent back as if the user had said it. */
       options?: Choice[];
+      /** How many of the options the question wants, when more than one: "which 2 firsts?". */
+      choose?: number;
     }
   | Evaluation;
 
@@ -270,6 +272,8 @@ export async function handleTurn(
 ): Promise<TurnResult> {
   // What the fan most likely meant in full, for handing to the escalation.
   let fullSentence = input.text;
+  // The picks chosen so far in answer to "which first?", which any reading of that sentence must use.
+  let chosenPicks: PickedPicks | undefined;
   const attemptWith = (extractor: Extractor) => async (text: string, picked?: PickedPicks): Promise<TurnResult> => {
     const spoken = await extractor(text, input.currentProposal, league);
     const { proposal, questions, unknownPlayer, missingPickYear, pickQuestion, notes } = interpretTrade(
@@ -311,6 +315,7 @@ export async function handleTurn(
       // The picks the answer can be, to tap.
       ...(pickQuestion && !unknownPlayer
         ? {
+            ...(pickQuestion.count > 1 ? { choose: pickQuestion.count } : {}),
             options: pickQuestion.options.map((pick) => {
               const own = pick.originalTeam === pickQuestion.team;
               return {
@@ -341,7 +346,10 @@ export async function handleTurn(
     const chosen = pickAnswers(input.text);
     if (chosen.length === 0) return direct;
     const key = `${pending.pick.team}:${pending.pick.round}`;
-    return attempt(pending.text, { ...pending.picked, [key]: [...(pending.picked?.[key] ?? []), ...chosen] });
+    chosenPicks = { ...pending.picked, [key]: [...(pending.picked?.[key] ?? []), ...chosen] };
+    // If the sentence was one only the escalation understood, it is the one to read it again.
+    fullSentence = pending.text;
+    return attempt(pending.text, chosenPicks);
   }
   if (pending.pickYear) {
     // "2030" answers "which year?": put it in front of the pick that had none.
@@ -391,7 +399,7 @@ export async function handleTurn(
   }
 
   try {
-    const second = await attemptWith(escalation.extract)(fullSentence);
+    const second = await attemptWith(escalation.extract)(fullSentence, chosenPicks);
     if (second.status === 'validated') {
       if (withoutThem !== undefined && second.proposal.transfers.length <= withoutThem) {
         escalation.onResult?.('no better');

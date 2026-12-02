@@ -20,7 +20,7 @@ const INSTRUCTIONS = `You are the listening half of Cap Court, a voice-driven NB
 
 The text you receive comes from speech recognition, so player and team names are often misheard or misspelled ("Luca Donchich", "the calves"). Use the roster below and your basketball knowledge to recover who was meant. When a player is on the roster list, give their id; otherwise give the name as best you understand it.
 
-Fans describe trades loosely. "Markkanen to the Lakers for Vanderbilt" means Utah sends Lauri Markkanen to the Lakers and the Lakers send Jarred Vanderbilt to Utah: work out each player's current team from the roster and list every asset as its own transfer. "A first" with no year stays a pick with no year; don't invent details the fan didn't give.
+Fans describe trades loosely. "Markkanen to the Lakers for Vanderbilt" means Utah sends Lauri Markkanen to the Lakers and the Lakers send Jarred Vanderbilt to Utah: work out each player's current team from the roster and list every asset as its own transfer. "A first" with no year stays a pick with no year; don't invent details the fan didn't give. A count is that many picks, each its own transfer: "two firsts" is two first-round picks with no year.
 
 If the message includes a current trade, the fan is editing it ("swap Christie for Reaves", "add a second", "make it a three-teamer with Utah"). Return the complete updated list of transfers, not just the change. If the fan clearly starts over, return only the new trade.
 

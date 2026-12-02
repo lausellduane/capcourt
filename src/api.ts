@@ -56,7 +56,7 @@ export interface Choice {
 }
 
 export type TurnResult =
-  | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion; options?: Choice[] }
+  | { status: 'clarify'; reply: string; proposal?: TradeProposal; pending?: PendingQuestion; options?: Choice[]; choose?: number }
   | Evaluation;
 
 async function post<T>(path: string, body?: unknown): Promise<T> {

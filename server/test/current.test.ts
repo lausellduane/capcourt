@@ -918,6 +918,10 @@ test('several picks can be said at once, and a pick with no year is a choice fro
   assert.equal(asked.status, 'clarify');
   if (asked.status !== 'clarify') return;
   assert.match(asked.reply, /Which 2 Thunder firsts/);
+  assert.equal(asked.choose, 2, 'the app is told two answers are wanted, so both can be marked before sending');
+  // Both marked and sent together, as the app does.
+  const together = await turn(`${asked.options![0].say} and ${asked.options![1].say}`, asked.pending);
+  assert.deepEqual(picks(together), [okc[0], okc[1]].map((p) => `OKC ${p.year} R1 ${p.originalTeam}`));
   assert.equal(asked.options?.length, okc.length);
   assert.deepEqual(asked.pending?.pick, { team: 'OKC', round: 1 });
 
@@ -926,6 +930,7 @@ test('several picks can be said at once, and a pick with no year is a choice fro
   assert.equal(one.status, 'clarify');
   if (one.status !== 'clarify') return;
   assert.match(one.reply, /Which Thunder first/);
+  assert.equal(one.choose, undefined);
   assert.equal(one.options?.length, okc.length - 1);
   const both = await turn(one.options![0].say, one.pending);
   assert.deepEqual(picks(both), [okc[0], okc[1]].map((p) => `OKC ${p.year} R1 ${p.originalTeam}`));

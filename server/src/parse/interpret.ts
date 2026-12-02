@@ -65,7 +65,7 @@ export interface Interpretation {
   /** A question is "which year is that pick?". */
   missingPickYear?: boolean;
   /** The pick that question is about, and the picks the answer can be. */
-  pickQuestion?: { team: TeamId; round: 1 | 2; options: DraftPick[] };
+  pickQuestion?: { team: TeamId; round: 1 | 2; options: DraftPick[]; count: number };
   /** Things to tell the user about how the trade was read: a pick filled in, a count cut short. */
   notes: string[];
 }
@@ -211,7 +211,7 @@ export function interpretTrade(
       );
     } else {
       missingPickYear = true;
-      pickQuestion ??= { team: from, round, options };
+      pickQuestion ??= { team: from, round, options, count: need };
       const which = need === 1 ? `Which ${nickname} ${word}?` : `Which ${need} ${nickname} ${word}s?`;
       ask(
         options.length <= 5
