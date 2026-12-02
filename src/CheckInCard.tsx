@@ -1,15 +1,17 @@
 /**
  * The check-in on screen: "How is Cap Court doing?" with three answers, then
  * either what got in the way, or, for a player who is enjoying it, an ask for
- * a review. It sits across the top and never blocks what is underneath.
+ * a review. It sits just above the tab bar, clear of each page's heading, and
+ * never blocks what is underneath.
  */
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Frown, Meh, Smile, Star, X } from 'lucide-react-native';
-import { useBadges } from './badges';
 import { REASONS, REVIEW_URL, answer, closeCheckIn, giveReason, reviewAnswered, useCheckIn } from './checkin';
 import type { Rating } from './checkin';
+import { DOCK_SPACE, useKeyboardVisible } from './Dock';
 import { useTheme } from './favorite';
 import { Appear, PressScale } from './flair';
 import { COLORS, CONTENT_WIDTH } from './theme';
@@ -20,6 +22,9 @@ const ANSWERS: { id: Rating; label: string; Icon: typeof Smile; color: string }[
   { id: 'good', label: 'Good', Icon: Smile, color: COLORS.success },
 ];
 
+/** The Trade tab keeps its text box and mic right above the tab bar; there the card sits above those. */
+const TRADE_CONTROLS = 84;
+
 /** How long the thank-you stays before the card goes. */
 const THANKS_MS = 2200;
 
@@ -29,8 +34,9 @@ export function CheckInCard() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const open = useCheckIn();
-  // A badge just earned has the same spot for a few seconds; the question waits for it.
-  const badge = useBadges().fresh;
+  const onTrade = usePathname() === '/';
+  // The tab bar goes while the keyboard is up, and the card would sit on what is being typed.
+  const typing = useKeyboardVisible();
   const [step, setStep] = useState<Step>('ask');
   const [rating, setRating] = useState<Rating>('good');
 
@@ -43,7 +49,7 @@ export function CheckInCard() {
     return () => clearTimeout(timer);
   }, [open, step]);
 
-  if (!open || badge) return null;
+  if (!open || typing) return null;
 
   const choose = (id: Rating) => {
     setRating(id);
@@ -57,7 +63,10 @@ export function CheckInCard() {
   };
 
   return (
-    <View style={[styles.area, { top: insets.top + 10 }]} pointerEvents="box-none">
+    <View
+      style={[styles.area, { bottom: DOCK_SPACE + Math.max(insets.bottom, 10) + 8 + (onTrade ? TRADE_CONTROLS : 0) }]}
+      pointerEvents="box-none"
+    >
       <Appear key={step} style={styles.width}>
         <View style={[styles.card, { borderColor: theme.accentDark }]} accessibilityRole="alert">
           {step === 'ask' && (
