@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
 import type { LevelId } from '../server/src/levels';
 import { track } from './analytics';
+import { award } from './badges';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 
@@ -79,6 +80,7 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
   });
   tally(correct ? 'right' : 'wrong', 1, level);
   track('verdict_called', { level, correct, hinted, streak });
+  award('verdict-10', streak >= 10);
   if (streak > score.best) report('guess', level, streak);
   return streak;
 }
@@ -86,6 +88,7 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
 /** Counts the end of a boss fight. */
 export const recordFight = (level: LevelId, won: boolean) => {
   track('boss_fight_ended', { level, won });
+  award('boss', won);
   update(level, {
     ...scores[level],
     wins: scores[level].wins + (won ? 1 : 0),

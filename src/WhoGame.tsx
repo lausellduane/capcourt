@@ -115,7 +115,7 @@ export function WhoGame() {
       const answer = await whoGuess(puzzle.id, said);
       if (answer.result === 'right') {
         const points = whoPoints(shown, puzzle.clues.length);
-        const run = recordNamed(level, points);
+        const run = recordNamed(level, points, shown === 1);
         setEarned(points);
         setOutcome('named');
         setNote(null);

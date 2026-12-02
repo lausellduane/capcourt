@@ -1,6 +1,7 @@
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { TradeProposal } from './api';
 import { track } from './analytics';
+import { award } from './badges';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -53,6 +54,7 @@ export function recordFix(level: LevelId, tries: number, changes = 1, peeked = f
   });
   tally('fixed', 1, level);
   track('trade_fixed', { level, tries, changes, rosters_shown: peeked, streak });
+  award('fix-5', streak >= 5);
   if (streak > score.best) report('fix', level, streak);
   return streak;
 }

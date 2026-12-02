@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { award } from './badges';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -22,8 +23,8 @@ const store = levelScores('trademic.who.v1', EMPTY);
 /** What naming him is worth after seeing `shown` of `clues` clues: the lot on the first, one on the last. */
 export const whoPoints = (shown: number, clues: number) => Math.max(1, clues - shown + 1);
 
-/** Counts a player named, and returns the streak it leaves. */
-export function recordNamed(level: LevelId, points: number): number {
+/** Counts a player named, and returns the streak it leaves. `first` says he was named on the first clue. */
+export function recordNamed(level: LevelId, points: number, first = false): number {
   const score = store.get(level);
   const streak = score.streak + 1;
   store.set(level, {
@@ -35,6 +36,8 @@ export function recordNamed(level: LevelId, points: number): number {
   });
   tally('whoRight', 1, level);
   track('player_named', { level, points, streak });
+  award('who-first', first);
+  award('who-hof', first && level === 'hof');
   if (streak > score.best) report('who', level, streak);
   return streak;
 }

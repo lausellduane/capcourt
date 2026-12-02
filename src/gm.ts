@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { award } from './badges';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -36,6 +37,7 @@ export function recordMission(level: LevelId, trades: number, par: number): numb
   });
   tally('gmWon', 1, level);
   track('mission_done', { level, trades, par, streak });
+  award('gm-par', gmStars(trades, par) === 3);
   if (streak > score.best) report('gm', level, streak);
   return streak;
 }

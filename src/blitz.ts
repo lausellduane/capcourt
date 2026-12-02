@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { PERFECT_BLITZ, award } from './badges';
 import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
@@ -41,6 +42,7 @@ export function recordBlitz(level: LevelId, right: number, wrong: number): boole
   track('blitz_round_finished', { level, right, wrong, points, record });
   tally('blitzRight', right, level);
   tally('blitzWrong', wrong, level);
+  award('blitz-perfect', wrong === 0 && right >= PERFECT_BLITZ);
   if (record) report('blitz', level, points);
   return record;
 }

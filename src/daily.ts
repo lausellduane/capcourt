@@ -8,6 +8,7 @@ import type { DailyChallenge } from '../server/src/dailyChallenge';
 import { API_URL } from './api';
 import type { TradeProposal } from './api';
 import { track } from './analytics';
+import { award } from './badges';
 import { reportDaily } from './board';
 import { earn } from './career';
 import { dailyXp } from './rewards';
@@ -171,6 +172,10 @@ export function recordDailyTry(proposal: TradeProposal, valid: boolean): boolean
     cheers: state.cheers + 1,
   });
   earn(dailyXp(tries));
+  award('daily-first');
+  award('daily-first-try', tries === 1);
+  award('daily-7', streak >= 7);
+  award('daily-30', streak >= 30);
   reportDaily(challenge.date, proposal, tries);
   track('daily_solved', { tries, streak });
   return true;

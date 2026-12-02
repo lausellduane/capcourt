@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SCROLL_AREA_ID, WEB_SCROLLBAR } from '../AccentScroll';
 import { screen } from '../analytics';
 import { useSettings } from '../settings';
-import { Promotion } from '../CareerBar';
+import { BadgeNotice, Promotion } from '../CareerBar';
 import { Dock } from '../Dock';
 import { LaunchAnimation } from '../LaunchAnimation';
 import { TeamPicker } from '../TeamPicker';
@@ -107,6 +107,7 @@ export default function RootLayout() {
       )}
       {/* Not over the first-use team picker: a career carried over from earlier play waits for the app itself. */}
       {picker.loaded && !picker.open && <Promotion />}
+      {picker.loaded && !picker.open && <BadgeNotice />}
       <LaunchAnimation />
     </SafeAreaProvider>
   );

@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { track } from './analytics';
 import type { TradeProposal } from './api';
+import { award } from './badges';
+
 import { clearTallies, tally } from './days';
 import { keyOf } from './saved';
 
@@ -55,7 +57,10 @@ export function recordTrade(proposal: TradeProposal, valid: boolean): boolean {
   });
   tally(valid ? 'legal' : 'illegal');
   // Whether it was legal and how many teams were in it: nothing of who was traded.
-  track('trade_checked', { legal: valid, teams: new Set(proposal.transfers.flatMap((t) => [t.from, t.to])).size });
+  const teams = new Set(proposal.transfers.flatMap((t) => [t.from, t.to])).size;
+  track('trade_checked', { legal: valid, teams });
+  award('legal-10', streak >= 10);
+  award('four-team', valid && teams >= 4);
   return true;
 }
 

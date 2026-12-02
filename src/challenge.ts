@@ -3,6 +3,7 @@
  * travels as a short code: the level, what deals the trades, and the score
  * to beat. Nothing is stored anywhere but on each player's own phone.
  */
+import { award } from './badges';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../server/src/levels';
@@ -107,6 +108,7 @@ export function recordChallenge(right: number, outcome?: Outcome): void {
     best: Math.max(score.best, right),
   });
   track('challenge_finished', { right, outcome: outcome ?? 'started' });
+  award('rival', outcome === 'won');
   tally(outcome === 'won' ? 'challengeWon' : outcome === 'lost' ? 'challengeLost' : outcome === 'tied' ? 'challengeTied' : 'challengeSolo');
 }
 
