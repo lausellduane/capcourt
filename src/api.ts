@@ -83,12 +83,13 @@ export async function vocabulary(): Promise<string[]> {
 }
 
 /** Sends what the user said, along with the trade so far, and gets the verdict back. */
-export const talk = (text: string, currentProposal?: TradeProposal, pending?: PendingQuestion) =>
-  post<TurnResult>('/api/trades/talk', { text, currentProposal, pending });
+// `daily` is the day of a daily challenge still unsolved: a try at it comes back without fixes.
+export const talk = (text: string, currentProposal?: TradeProposal, pending?: PendingQuestion, daily?: string) =>
+  post<TurnResult>('/api/trades/talk', { text, currentProposal, pending, daily });
 
 /** Validates an exact trade, e.g. one of the suggested fixes. */
-export const validate = (proposal: TradeProposal) =>
-  post<Evaluation>('/api/trades/validate', { proposal });
+export const validate = (proposal: TradeProposal, daily?: string) =>
+  post<Evaluation>('/api/trades/validate', { proposal, daily });
 
 /** A made-up trade for the guessing game, with the verdict the app holds back until the guess. */
 export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`/api/quiz?level=${level}`);

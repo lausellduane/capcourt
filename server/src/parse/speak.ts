@@ -5,8 +5,11 @@ import type { Suggestion } from '../suggest.ts';
  * Builds the spoken reply from the engine's findings. It is assembled from
  * the engine's own sentences so the voice never states a rule the engine
  * didn't check.
+ *
+ * `withheld` is for a try at the daily challenge, where naming a fix would
+ * hand over the answer.
  */
-export function speak(result: ValidationResult, suggestions: Suggestion[], league: League): string {
+export function speak(result: ValidationResult, suggestions: Suggestion[], league: League, withheld = false): string {
   const parts: string[] = [];
 
   if (result.valid) {
@@ -28,7 +31,9 @@ export function speak(result: ValidationResult, suggestions: Suggestion[], leagu
       parts.push(more === 1 ? "There is one more problem." : `There are ${more} more problems.`);
     }
 
-    if (suggestions.length === 1) {
+    if (withheld) {
+      parts.push('No fixes on the daily challenge. This one is yours to work out.');
+    } else if (suggestions.length === 1) {
       parts.push(`One fix: ${suggestions[0].description}`);
     } else if (suggestions.length > 1) {
       parts.push(`Two ways to fix it: ${suggestions[0].description} Or, ${suggestions[1].description}`);

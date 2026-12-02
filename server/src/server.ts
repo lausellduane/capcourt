@@ -10,8 +10,8 @@ import type { GmProgress } from './gamePuzzles.ts';
 import { gmHint, gmMission, gmState, replay } from './gm.ts';
 import { higherDeck } from './higher.ts';
 import { ExtractionError, MODEL, createClaudeExtractor } from './parse/claude.ts';
-import { evaluate, handleTurn } from './parse/converse.ts';
-import type { Escalation, PendingQuestion } from './parse/converse.ts';
+import { evaluate, handleTurn, withoutFixes } from './parse/converse.ts';
+import type { Escalation, Evaluation, PendingQuestion } from './parse/converse.ts';
 import { levelOf } from './levels.ts';
 import { dailyAllowance, numberFrom } from './limits.ts';
 import { createRuleExtractor } from './parse/rules.ts';
@@ -108,6 +108,24 @@ function daily(date: string) {
   return challenge;
 }
 
+/**
+ * A trade that is a try at the day's challenge, while the player hasn't solved
+ * it, is answered without fixes. `date` is the day the app says is still open.
+ */
+function holdBackFixes<T extends { status: string }>(turn: T, date: unknown, league: League): T {
+  if (turn.status !== 'validated' || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return turn;
+  const evaluation = turn as unknown as Evaluation;
+  const challenge = daily(date);
+  const isTry = evaluation.proposal.transfers.some(
+    (t) =>
+      t.asset.kind === 'player' &&
+      t.asset.playerId === challenge.player.id &&
+      t.from === challenge.from.id &&
+      t.to === challenge.to.id,
+  );
+  return isTry ? (withoutFixes(evaluation, league) as unknown as T) : turn;
+}
+
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   // The address without its question mark, and what follows it.
@@ -125,23 +143,26 @@ const server = createServer(async (req, res) => {
     return send(res, 200, { phrases });
   }
 
-  // Body: { proposal: TradeProposal, league?: League }. Without a league,
-  // the bundled current-season slice is used.
+  // Body: { proposal: TradeProposal, daily?, league? }. Without a league,
+  // the bundled current-season slice is used. `daily` is as for a turn, below.
   if (req.method === 'POST' && req.url === '/api/trades/validate') {
     try {
-      const body = (await readJson(req)) as { proposal?: TradeProposal; league?: League };
+      const body = (await readJson(req)) as { proposal?: TradeProposal; daily?: string; league?: League };
       if (!body?.proposal || !Array.isArray(body.proposal.transfers)) {
         return send(res, 400, { error: 'Expected { proposal: { transfers: [...] } }' });
       }
-      return send(res, 200, evaluate(body.proposal, body.league ?? currentLeague));
+      const league = body.league ?? currentLeague;
+      return send(res, 200, holdBackFixes(evaluate(body.proposal, league), body.daily, league));
     } catch (e) {
       return send(res, 400, { error: e instanceof Error ? e.message : 'Bad request' });
     }
   }
 
-  // One conversational turn. Body: { text, currentProposal?, pending?, date?, league? }.
+  // One conversational turn. Body: { text, currentProposal?, pending?, date?, daily?, league? }.
   // `text` is the transcript of what the user said; send the returned
   // `proposal` back as `currentProposal` on the next turn so edits build on it.
+  // `daily` is the day of a daily challenge the player hasn't solved yet: a
+  // trade that tries it comes back without fixes, which would give it away.
   if (req.method === 'POST' && req.url === '/api/trades/talk') {
     try {
       const body = (await readJson(req)) as {
@@ -149,6 +170,7 @@ const server = createServer(async (req, res) => {
         currentProposal?: TradeProposal;
         pending?: PendingQuestion;
         date?: string;
+        daily?: string;
         league?: League;
       };
       if (typeof body?.text !== 'string' || !body.text.trim()) {
@@ -166,7 +188,7 @@ const server = createServer(async (req, res) => {
         rules,
         claudeToday.left() ? escalation : undefined,
       );
-      return send(res, 200, turn);
+      return send(res, 200, holdBackFixes(turn, body.daily, body.league ?? currentLeague));
     } catch (e) {
       if (e instanceof ExtractionError) return send(res, 422, { error: e.message });
       return send(res, 500, { error: e instanceof Error ? e.message : 'Server error' });

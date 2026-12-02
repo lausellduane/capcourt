@@ -112,6 +112,15 @@ export function evaluate(proposal: TradeProposal, league: League, fixes = true):
 }
 
 /**
+ * The same verdict with the fixes taken out of what is shown and said, for a
+ * try at the daily challenge: a fix there would be the answer.
+ */
+export function withoutFixes(evaluation: Evaluation, league: League): Evaluation {
+  if (evaluation.result.valid) return evaluation;
+  return { ...evaluation, suggestions: [], reply: speak(evaluation.result, [], league, true) };
+}
+
+/**
  * The player's name inside an answer like "I said Nikola Jovic" or "no, it was
  * Jovic": the longest ending of the answer that matches a player. Falls back
  * to the whole answer.

@@ -130,6 +130,10 @@ export const meetsChallenge = (proposal: TradeProposal, challenge: DailyChalleng
       t.to === challenge.to.id,
   );
 
+/** Today's date while its challenge is still to be solved; sent with a trade so the reply holds back fixes. */
+export const openDaily = (): string | undefined =>
+  state.challenge && state.challenge.date === today() && state.solvedIn === null ? state.challenge.date : undefined;
+
 /**
  * Counts a checked trade against today's challenge. Only trades that move the
  * player to the team count as tries, and each different trade counts once.

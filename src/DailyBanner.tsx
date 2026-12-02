@@ -27,22 +27,16 @@ const resultText = (challenge: DailyChallenge, tries: number, streak: number) =>
     .filter(Boolean)
     .join('\n');
 
-interface Props {
-  /** Shown small, as one line, to leave room for the conversation. */
-  compact: boolean;
-}
-
-export function DailyBanner({ compact }: Props) {
+export function DailyBanner() {
   const theme = useTheme();
   const daily = useDaily();
-  const [open, setOpen] = useState<boolean | null>(null);
+  // One line until it is tapped open, to leave the screen to the trade.
+  const [expanded, setExpanded] = useState(false);
   const [note, setNote] = useState('');
   const [calendar, setCalendar] = useState(false);
   const { challenge } = daily;
   if (!challenge) return null;
 
-  // Open by default until there is a conversation to make room for; a tap overrides either way.
-  const expanded = open ?? !compact;
   const solved = daily.solvedIn !== null;
 
   const share = async () => {
@@ -68,7 +62,7 @@ export function DailyBanner({ compact }: Props) {
       <View style={styles.headRow}>
       <TouchableOpacity
         style={styles.head}
-        onPress={() => setOpen(!expanded)}
+        onPress={() => setExpanded(!expanded)}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         accessibilityLabel={`Daily challenge: get ${challenge.player.name} to the ${challenge.to.name}. ${
@@ -76,7 +70,9 @@ export function DailyBanner({ compact }: Props) {
         }`}
       >
         {solved ? <CheckCircle2 size={16} color={COLORS.success} /> : <CalendarDays size={16} color={theme.accent} />}
-        <Text style={styles.label}>DAILY · {shortDate(challenge.date).toUpperCase()}</Text>
+        <Text style={styles.label} numberOfLines={1}>
+          DAILY · {shortDate(challenge.date).toUpperCase()}
+        </Text>
         {!expanded && (
           <Text style={styles.summary} numberOfLines={1}>
             {challenge.player.name} → {challenge.to.id}
@@ -90,7 +86,7 @@ export function DailyBanner({ compact }: Props) {
           </View>
         )}
         {!solved && daily.tries > 0 && (
-          <Text style={styles.tries}>
+          <Text style={styles.tries} numberOfLines={1}>
             {daily.tries} {daily.tries === 1 ? 'try' : 'tries'}
           </Text>
         )}
@@ -181,12 +177,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 11, fontWeight: '800', color: COLORS.text, letterSpacing: 1.2 },
+  // The date and the count keep their width on a narrow screen; the player's name is what shortens.
+  label: { flexShrink: 0, fontSize: 11, fontWeight: '800', color: COLORS.text, letterSpacing: 1.2 },
   summary: { flexShrink: 1, fontSize: 13, color: COLORS.textMuted },
   spacer: { flex: 1 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   streakText: { fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  tries: { fontSize: 12, color: COLORS.textMuted, fontVariant: ['tabular-nums'] },
+  tries: { flexShrink: 0, fontSize: 12, color: COLORS.textMuted, fontVariant: ['tabular-nums'] },
 
   body: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
   goal: { fontSize: 15, color: COLORS.text, lineHeight: 21 },

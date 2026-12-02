@@ -7,6 +7,7 @@
 import { createAudioPlayer } from 'expo-audio';
 import type { AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
+import { useSyncExternalStore } from 'react';
 import { VOICES, voicesOf } from '../server/src/voices';
 import type { Voice } from '../server/src/voices';
 import { API_URL } from './api';
@@ -81,6 +82,26 @@ function pieces(text: string): string[] {
 
 // Each new thing to say, and each stop, makes whatever came before stale.
 let turn = 0;
+
+// Whether a reply is being spoken, for anything on screen that shows it.
+let speaking = false;
+const watchers = new Set<() => void>();
+function setSpeaking(now: boolean): void {
+  if (speaking === now) return;
+  speaking = now;
+  for (const watcher of watchers) watcher();
+}
+const watch = (watcher: () => void) => {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+};
+/** True from when a reply starts being made into speech until the last of it is heard. */
+export const useSpeaking = () =>
+  useSyncExternalStore(
+    watch,
+    () => speaking,
+    () => speaking,
+  );
 let player: AudioPlayer | undefined;
 let finish: (() => void) | undefined;
 
@@ -102,6 +123,7 @@ export function stopSpeaking(): void {
   turn++;
   release();
   Speech.stop();
+  setSpeaking(false);
 }
 
 const urlFor = (text: string, voice: Voice, speed: number) =>
@@ -135,16 +157,27 @@ function play(url: string): Promise<void> {
 }
 
 /** The device's own voice, for when the server can't speak. */
-function sayOnDevice(text: string, tone: (typeof VOICE_TONES)[number], kind: VoiceKind): void {
+function sayOnDevice(text: string, tone: (typeof VOICE_TONES)[number], kind: VoiceKind, mine: number): void {
   // Devices don't say which voices are men's; a lowered pitch stands in for one, and a very low one for a robot.
   const standIn = { female: 1, male: 0.72, robot: 0.55 }[kind];
-  Speech.speak(text, { language: 'en-US', rate: tone.rate, pitch: tone.pitch * standIn });
+  const over = () => {
+    if (mine === turn) setSpeaking(false);
+  };
+  Speech.speak(text, {
+    language: 'en-US',
+    rate: tone.rate,
+    pitch: tone.pitch * standIn,
+    onDone: over,
+    onStopped: over,
+    onError: over,
+  });
 }
 
 /** Speaks `text` in the chosen voice and tone, cutting off anything still being said. */
 export async function say(text: string): Promise<void> {
   stopSpeaking();
   const mine = turn;
+  setSpeaking(true);
   const settings = getSettings();
   const voice = currentVoice(settings);
   const tone = VOICE_TONES.find((t) => t.id === settings.tone) ?? VOICE_TONES[1];
@@ -161,8 +194,9 @@ export async function say(text: string): Promise<void> {
   for (let i = 0; i < urls.length; i++) {
     const ok = await ready[i];
     if (mine !== turn) return;
-    if (!ok) return sayOnDevice(parts.slice(i).join(' '), tone, settings.voice);
+    if (!ok) return sayOnDevice(parts.slice(i).join(' '), tone, settings.voice, mine);
     await play(urls[i]);
     if (mine !== turn) return;
   }
+  setSpeaking(false);
 }

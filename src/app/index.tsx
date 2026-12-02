@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -28,11 +29,13 @@ import { track } from '../analytics';
 import { talk, validate } from '../api';
 import type { Evaluation, PendingQuestion, Suggestion, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
-import { recordDailyTry } from '../daily';
+import { meetsChallenge, openDaily, recordDailyTry, useDaily } from '../daily';
 import { DailyBanner } from '../DailyBanner';
 import { mark } from '../feedback';
 import { Logo } from '../Logo';
 import { useMic } from '../mic';
+import { Orb } from '../Orb';
+import type { OrbState } from '../Orb';
 import { findSaved, onOpenSaved, removeTrade, saveTrade, useSavedTrades } from '../saved';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { openTeamPicker, useTheme } from '../favorite';
@@ -41,7 +44,7 @@ import { Scoreboard } from '../Scoreboard';
 import { setSetting, useSettings } from '../settings';
 import { recordTrade } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
-import { say, stopSpeaking } from '../voice';
+import { say, stopSpeaking, useSpeaking } from '../voice';
 
 interface Turn {
   id: number;
@@ -112,7 +115,7 @@ export default function CapCourtScreen() {
       stopSpeaking();
       setBusy(true);
       try {
-        show(said, await talk(said, evaluationRef.current?.proposal, pending.current));
+        show(said, await talk(said, evaluationRef.current?.proposal, pending.current, openDaily()));
       } catch (e) {
         respond(said, e instanceof Error ? e.message : 'Something went wrong.', 'error');
       } finally {
@@ -126,7 +129,7 @@ export default function CapCourtScreen() {
     stopSpeaking();
     setBusy(true);
     try {
-      show(suggestion.description, await validate(suggestion.proposal), false, true);
+      show(suggestion.description, await validate(suggestion.proposal, openDaily()), false, true);
     } catch (e) {
       respond(suggestion.description, e instanceof Error ? e.message : 'Something went wrong.', 'error', false);
     } finally {
@@ -235,9 +238,22 @@ export default function CapCourtScreen() {
     void submit(text);
   };
 
+  // ---- The orb: what the app is doing right now ----
+  const speaking = useSpeaking();
+  const orbState: OrbState = listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const orbLabel = { idle: '', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[orbState];
+  const started = turns.length > 0 || evaluation !== null;
+  /** A tap on the orb is a tap on the mic. */
+  const tapOrb = () => (listening ? mic.stop() : startListening());
+  const orbHint = listening ? 'Stop listening' : 'Speak a trade';
+
   const result = evaluation?.result;
   const violations = result?.issues.filter((i) => i.severity === 'violation') ?? [];
   const warnings = result?.issues.filter((i) => i.severity === 'warning') ?? [];
+  // A fix for a try at today's challenge would be the answer, so none is offered until it is solved.
+  const daily = useDaily();
+  const dailyTry =
+    !!evaluation && !!daily.challenge && daily.solvedIn === null && meetsChallenge(evaluation.proposal, daily.challenge);
 
   return (
     <SafeAreaView style={[styles.safe, { paddingBottom: dockRoom }]} edges={['top', 'left', 'right']}>
@@ -280,16 +296,28 @@ export default function CapCourtScreen() {
                 <Volume2 size={20} color={COLORS.text} />
               )}
             </TouchableOpacity>
-            {(turns.length > 0 || evaluation) && (
-              <TouchableOpacity style={styles.iconButton} onPress={reset} accessibilityLabel="New trade">
-                <RotateCcw size={20} color={COLORS.text} />
-              </TouchableOpacity>
-            )}
           </View>
         </View>
 
         <Scoreboard />
-        <DailyBanner compact={turns.length > 0 || evaluation !== null} />
+        <DailyBanner />
+
+        {/*
+          Once a trade is on screen the orb shrinks to a line, which goes while the keyboard is up.
+          Starting over sits at its end: a third button in the header left no room for the team's badge on a phone.
+        */}
+        {started && !keyboardUp && (
+          <View style={styles.orbRow}>
+            <Pressable style={styles.orbRowOrb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
+              <Orb state={orbState} size={34} color={theme.accent} second={theme.second} />
+              <Text style={styles.orbRowText}>{orbLabel || 'Tap to speak'}</Text>
+            </Pressable>
+            <TouchableOpacity style={styles.newTrade} onPress={reset} accessibilityRole="button" accessibilityLabel="New trade">
+              <RotateCcw size={15} color={COLORS.textMuted} />
+              <Text style={styles.newTradeText}>New trade</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <AccentScroll
           ref={scrollRef}
@@ -299,6 +327,12 @@ export default function CapCourtScreen() {
         >
           {turns.length === 0 && !evaluation && (
             <View style={styles.empty}>
+              {!keyboardUp && (
+                <Pressable style={styles.orb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
+                  <Orb state={orbState} size={128} color={theme.accent} second={theme.second} />
+                  <Text style={styles.orbText}>{orbLabel}</Text>
+                </Pressable>
+              )}
               <SplitText text="Tap the mic and say a trade" style={styles.emptyTitle} delay={350} center />
               {EXAMPLES.map((example, i) => (
                 <Appear key={example} delay={900 + i * 140}>
@@ -418,7 +452,7 @@ export default function CapCourtScreen() {
                 </View>
               )}
 
-              {evaluation.suggestions.length > 0 && (
+              {evaluation.suggestions.length > 0 && !dailyTry && (
                 <View style={styles.section}>
                   <Text style={[styles.sectionTitle, { color: theme.accent }]}>TAP A FIX TO APPLY IT</Text>
                   {evaluation.suggestions.map((suggestion, i) => (
@@ -543,6 +577,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   badgeText: {
     color: '#fff',
@@ -568,7 +603,25 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 20 },
 
-  empty: { alignItems: 'center', paddingTop: 70, gap: 8 },
+  empty: { alignItems: 'center', paddingTop: 36, gap: 8 },
+  orb: { alignItems: 'center', marginBottom: 6 },
+  // Always takes its line, so the words under it don't jump when the state changes.
+  orbText: { marginTop: 16, height: 18, fontSize: 13, fontWeight: '600', color: COLORS.textMuted, letterSpacing: 0.3 },
+  orbRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingBottom: 12 },
+  orbRowOrb: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  newTrade: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    backgroundColor: COLORS.card,
+  },
+  newTradeText: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted },
+  orbRowText: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, letterSpacing: 0.3 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: COLORS.text, marginBottom: 8 },
   emptyExample: { fontSize: 15, color: COLORS.textMuted },
 

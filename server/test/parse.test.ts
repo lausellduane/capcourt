@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { demoLeague } from '../src/data/demo-2024-25.ts';
 import type { Extractor } from '../src/parse/claude.ts';
-import { handleTurn } from '../src/parse/converse.ts';
+import { handleTurn, withoutFixes } from '../src/parse/converse.ts';
 import { interpretTrade } from '../src/parse/interpret.ts';
 import type { SpokenTrade } from '../src/parse/interpret.ts';
 import { resolvePlayer } from '../src/parse/players.ts';
@@ -114,6 +114,21 @@ test('a full turn: invalid trade gets a spoken verdict and a fix', async () => {
   assert.match(turn.reply, /^That trade doesn't work\./);
   assert.match(turn.reply, /can't take back more salary than it sends/);
   assert.match(turn.reply, /Two ways to fix it: Los Angeles Lakers adds Gabe Vincent/);
+});
+
+test('a try at the daily challenge is answered without the fixes', async () => {
+  const turn = await handleTurn(
+    { text: 'Luka and Kleber to the Lakers for AD', date: '2025-02-02' },
+    demoLeague,
+    fakeExtractor(lopsided).extract,
+  );
+  assert.ok(turn.status === 'validated' && turn.suggestions.length > 0);
+  const held = withoutFixes(turn, demoLeague);
+  assert.deepEqual(held.suggestions, []);
+  assert.match(held.reply, /can't take back more salary than it sends/);
+  assert.doesNotMatch(held.reply, /Gabe Vincent|fix it/);
+  assert.match(held.reply, /No fixes on the daily challenge/);
+  assert.equal(held.result, turn.result);
 });
 
 test('a follow-up turn passes the current trade to the extractor and can fix it', async () => {
