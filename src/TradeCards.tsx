@@ -256,7 +256,7 @@ export const ShareCard = React.forwardRef<View, ShareCardProps>(function ShareCa
       <TradeArt trade={trade} width={SHARE_CARD_WIDTH} />
       <View style={styles.footer}>
         <Verdict trade={trade} long />
-        <Text style={styles.wordmark}>TradeMic</Text>
+        <Text style={styles.wordmark}>Cap Court</Text>
       </View>
     </View>
   );

@@ -165,7 +165,7 @@ export function ChallengeGame() {
     // That the share menu was opened, not what was shared or with whom.
     track('challenge_share_opened', { answering: Boolean(challenge?.toBeat) });
     const message = [
-      `TradeMic challenge (${levelName}): I called ${right} of ${trades.length} trades right in ${clock(seconds)}.`,
+      `Cap Court challenge (${levelName}): I called ${right} of ${trades.length} trades right in ${clock(seconds)}.`,
       `Play the same ten and beat me. Code: ${code}`,
     ].join('\n');
     try {

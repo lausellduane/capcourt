@@ -38,7 +38,7 @@ const Written = z.object({
   sentences: z.array(z.object({ style: z.enum(STYLES), text: z.string() })),
 });
 
-const INSTRUCTIONS = `You write test sentences for TradeMic, an app where a basketball fan says an NBA trade idea aloud and the app works out which players move between which teams.
+const INSTRUCTIONS = `You write test sentences for Cap Court, an app where a basketball fan says an NBA trade idea aloud and the app works out which players move between which teams.
 
 You are given one trade, exactly. Write it eight times, once in each of these styles, the way a real fan would say it into a phone:
 

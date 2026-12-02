@@ -211,7 +211,7 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
   );
   write(
     ctx,
-    [{ text: 'TradeMic', font: `800 15px ${FONT}`, color: '#fff', height: FOOTER - PAD_TOP * 2, spacing: -0.3 }],
+    [{ text: 'Cap Court', font: `800 15px ${FONT}`, color: '#fff', height: FOOTER - PAD_TOP * 2, spacing: -0.3 }],
     WIDTH - PAD_X,
     artHeight,
     'right',

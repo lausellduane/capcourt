@@ -76,7 +76,7 @@ export function useMic({ onText, onProblem }: Options) {
       event.error === 'no-speech'
         ? "I didn't hear anything. Tap the mic and try again."
         : event.error === 'not-allowed'
-          ? 'TradeMic needs microphone and speech recognition permission. You can also type below.'
+          ? 'Cap Court needs microphone and speech recognition permission. You can also type below.'
           : `Speech recognition failed (${event.error}). You can type below.`,
     );
   });
@@ -87,7 +87,7 @@ export function useMic({ onText, onProblem }: Options) {
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
-        handlers.current.onProblem('TradeMic needs microphone permission to listen. You can also type below.');
+        handlers.current.onProblem('Cap Court needs microphone permission to listen. You can also type below.');
         return;
       }
       owner = me;

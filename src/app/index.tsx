@@ -57,7 +57,7 @@ const EXAMPLES = [
   '"Swap LaRavia for Hardy"',
 ];
 
-export default function TradeMicScreen() {
+export default function CapCourtScreen() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [typed, setTyped] = useState('');
@@ -250,7 +250,7 @@ export default function TradeMicScreen() {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <View style={styles.titleRow}>
-              <SplitText text="TradeMic" by="letter" style={styles.title} />
+              <SplitText text="Cap Court" by="letter" style={styles.title} />
               <View style={[styles.badge, { backgroundColor: theme.accent }]}>
                 <Text style={[styles.badgeText, { color: theme.onAccent }]}>{theme.team?.id ?? 'NBA'}</Text>
               </View>

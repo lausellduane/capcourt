@@ -20,7 +20,7 @@ const shortDate = (date: string) => {
 
 const resultText = (challenge: DailyChallenge, tries: number, streak: number) =>
   [
-    `TradeMic daily challenge, ${shortDate(challenge.date)}`,
+    `Cap Court daily challenge, ${shortDate(challenge.date)}`,
     `Got ${challenge.player.name} to the ${challenge.to.name} legally in ${tries} ${tries === 1 ? 'try' : 'tries'}. ${'★'.repeat(starsFor(tries))}${'☆'.repeat(3 - starsFor(tries))}`,
     streak > 1 ? `${streak} days in a row.` : '',
   ]

@@ -210,7 +210,7 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
           <Text style={styles.note}>
-            These voices are made by the TradeMic server. When it can't be reached, the device's own voice is used.
+            These voices are made by the Cap Court server. When it can't be reached, the device's own voice is used.
           </Text>
 
           <Text style={styles.group}>SAVED TRADES</Text>

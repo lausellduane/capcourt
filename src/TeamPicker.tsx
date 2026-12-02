@@ -21,7 +21,7 @@ export function TeamPicker() {
           <View style={styles.headerText}>
             <SplitText text={firstUse ? 'Pick your team' : 'Change your team'} style={styles.title} />
             <Text style={styles.subtitle}>
-              TradeMic will wear its colors.{firstUse ? ' You can change it any time.' : ''}
+              Cap Court will wear its colors.{firstUse ? ' You can change it any time.' : ''}
             </Text>
           </View>
           {!firstUse && (

@@ -391,7 +391,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`TradeMic rules engine listening on http://localhost:${PORT}`);
+  console.log(`Cap Court rules engine listening on http://localhost:${PORT}`);
   console.log(
     `Understanding speech with: ${hasClaude ? `rule-based parser, then Claude (${MODEL}) when it is stuck` : 'rule-based parser (no API key set)'}`,
   );

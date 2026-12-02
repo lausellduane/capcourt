@@ -5,7 +5,7 @@ import { loadImageModules } from './shareImage';
 
 /** The most a post on X can hold. */
 const SHORT_LIMIT = 280;
-const SIGN_OFF = 'Checked with TradeMic';
+const SIGN_OFF = 'Checked with Cap Court';
 
 /** "MIA ↔ BKN", for subjects and titles. */
 export const shareTitle = (trade: SavedTrade) =>

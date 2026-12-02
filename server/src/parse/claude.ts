@@ -16,7 +16,7 @@ export type Extraction = SpokenTrade & { unknownPlayer?: string };
 
 export class ExtractionError extends Error {}
 
-const INSTRUCTIONS = `You are the listening half of TradeMic, a voice-driven NBA trade machine. A fan speaks a trade idea into their phone; your job is to work out exactly which assets move between which teams so a separate rules engine can check the trade against the CBA.
+const INSTRUCTIONS = `You are the listening half of Cap Court, a voice-driven NBA trade machine. A fan speaks a trade idea into their phone; your job is to work out exactly which assets move between which teams so a separate rules engine can check the trade against the CBA.
 
 The text you receive comes from speech recognition, so player and team names are often misheard or misspelled ("Luca Donchich", "the calves"). Use the roster below and your basketball knowledge to recover who was meant. When a player is on the roster list, give their id; otherwise give the name as best you understand it.
 

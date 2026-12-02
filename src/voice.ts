@@ -1,6 +1,6 @@
 /**
  * Speaking replies aloud in the voice the user chose. The voices are made by
- * the TradeMic server, a sentence at a time, so the first is heard while the
+ * the Cap Court server, a sentence at a time, so the first is heard while the
  * rest are still being made. If the server can't speak, the device's own
  * voice says it instead.
  */

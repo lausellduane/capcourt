@@ -1,4 +1,4 @@
-// Starts the TradeMic server and the Expo app together: `npm run dev`.
+// Starts the Cap Court server and the Expo app together: `npm run dev`.
 // Extra arguments go to Expo, e.g. `npm run dev -- --web`.
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';

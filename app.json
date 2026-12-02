@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TradeMic",
+    "name": "Cap Court",
     "slug": "trademic",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "TradeMic needs microphone access to record your NBA trade proposals and voice mocks."
+        "NSMicrophoneUsageDescription": "Cap Court needs microphone access to record your NBA trade proposals and voice mocks."
       }
     },
     "android": {
@@ -20,14 +20,14 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "package": "com.anonymous.trademic"
+      "package": "app.capcourt"
     },
     "plugins": [
       "expo-router",
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow TradeMic to access your microphone to record NBA trade proposals."
+          "microphonePermission": "Allow Cap Court to access your microphone to record NBA trade proposals."
         }
       ],
       "expo-speech-recognition",

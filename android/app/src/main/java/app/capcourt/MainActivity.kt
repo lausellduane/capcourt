@@ -1,4 +1,4 @@
-package com.anonymous.trademic
+package app.capcourt
 
 import android.os.Build
 import android.os.Bundle
