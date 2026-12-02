@@ -226,6 +226,7 @@ const server = createServer(async (req, res) => {
   //   GET  /api/board?board=...&level=...&date=...&player=...   a board's best, and where that player stands
   //   POST /api/board/join    { player, name }                  join, or change name
   //   POST /api/board/leave   { player }                        leave: the name and every score are deleted
+  //   POST /api/board/title   { player, title }                 the player's job title, shown beside the name
   //   POST /api/board/score   { player, board, level, value }   a best the app reports
   //   POST /api/board/daily   { player, date, proposal, tries } a day's challenge solved; the trade is checked here
   if (path === '/api/board' || path.startsWith('/api/board/')) {
@@ -237,6 +238,7 @@ const server = createServer(async (req, res) => {
         const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
         if (path === '/api/board/join') return send(res, 200, board.join(body.player, body.name));
         if (path === '/api/board/leave') return send(res, 200, (board.leave(body.player), { left: true }));
+        if (path === '/api/board/title') return send(res, 200, board.title(body.player, body.title));
         if (path === '/api/board/score') return send(res, 200, board.report(body.player, body.board, body.level, body.value));
         if (path === '/api/board/daily') {
           return send(res, 200, board.solveDaily(body.player, body.date, body.proposal, body.tries, currentLeague));

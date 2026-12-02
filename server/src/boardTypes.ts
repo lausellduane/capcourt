@@ -33,9 +33,14 @@ export const BOARDS: BoardKind[] = [
 
 export const boardKind = (id: string) => BOARDS.find((board) => board.id === id);
 
+/** The top of the app's career ladder: a job title is its place on it, from 0. */
+export const TITLE_MOST = 5;
+
 export interface BoardRow {
   rank: number;
   name: string;
+  /** The player's job title in the app, as its place on the career ladder. */
+  title: number;
   value: number;
   /** This row is the player asking. */
   you: boolean;

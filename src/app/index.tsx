@@ -309,7 +309,7 @@ export default function CapCourtScreen() {
         {started && !keyboardUp && (
           <View style={styles.orbRow}>
             <Pressable style={styles.orbRowOrb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
-              <Orb state={orbState} size={34} color={theme.accent} second={theme.second} />
+              <Orb state={orbState} size={34} color={theme.orb.color} second={theme.orb.second} />
               <Text style={styles.orbRowText}>{orbLabel || 'Tap to speak'}</Text>
             </Pressable>
             <TouchableOpacity style={styles.newTrade} onPress={reset} accessibilityRole="button" accessibilityLabel="New trade">
@@ -329,7 +329,7 @@ export default function CapCourtScreen() {
             <View style={styles.empty}>
               {!keyboardUp && (
                 <Pressable style={styles.orb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
-                  <Orb state={orbState} size={128} color={theme.accent} second={theme.second} />
+                  <Orb state={orbState} size={128} color={theme.orb.color} second={theme.orb.second} />
                   <Text style={styles.orbText}>{orbLabel}</Text>
                 </Pressable>
               )}

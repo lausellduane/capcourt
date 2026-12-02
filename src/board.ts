@@ -6,7 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { track } from './analytics';
-import { boardDaily, boardJoin, boardLeave, boardScore } from './api';
+import { boardDaily, boardJoin, boardLeave, boardScore, boardTitle } from './api';
 import type { TradeProposal } from './api';
 
 interface Identity {
@@ -80,6 +80,13 @@ export function report(board: string, level: string | null, value: number): void
 export function reportDaily(date: string, proposal: TradeProposal, tries: number): void {
   if (!identity.name) return;
   void boardDaily(identity.id, date, proposal, tries).catch(() => {});
+}
+
+/** Tells the server the player's job title, as its place on the ladder, to show beside their name. */
+export function reportTitle(title: number): void {
+  void stored
+    .then(() => (identity.name ? boardTitle(identity.id, title) : undefined))
+    .catch(() => {});
 }
 
 const subscribe = (listener: () => void) => {

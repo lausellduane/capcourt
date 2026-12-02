@@ -29,6 +29,9 @@ export interface Settings {
   gmLevel: LevelId;
   /** Which game the Play tab opens on. */
   game: 'guess' | 'fix' | 'higher' | 'blitz' | 'who' | 'challenge' | 'gm';
+  /** The app's colours and the orb's, each one of those a career unlocks; 'auto' follows the favourite team. */
+  look: string;
+  orb: string;
 }
 
 const STORAGE_KEY = 'trademic.settings.v1';
@@ -41,6 +44,8 @@ const DEFAULTS: Settings = {
   challengeLevel: DEFAULT_LEVEL,
   gmLevel: DEFAULT_LEVEL,
   game: 'guess',
+  look: 'auto',
+  orb: 'auto',
 };
 
 let settings = DEFAULTS;

@@ -2,22 +2,26 @@ import React, { useState } from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { AccentScroll } from '../AccentScroll';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, ChevronRight, ChevronUp, Play } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, ChevronUp, Lock, Play } from 'lucide-react-native';
 import { DOCK_SPACE } from '../Dock';
 import { LEVELS } from '../../server/src/levels';
 import type { LevelId } from '../../server/src/levels';
 import { resetBlitz, useBlitzScores } from '../blitz';
+import { CareerBar } from '../CareerBar';
+import { useCareer } from '../career';
 import { resetChallenges, useChallengeScore } from '../challenge';
 import { resetGm, useGmScores } from '../gm';
 import { resetWho, useWhoScores } from '../who';
 import { resetDaily, useDaily } from '../daily';
 import { DailyCalendar } from '../DailyCalendar';
-import { openTeamPicker, useTheme } from '../favorite';
+import { openTeamPicker, themeFor, useTheme } from '../favorite';
 import { resetFix, useFixScores } from '../fix';
 import { resetHigher, useHigherScores } from '../higher';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
+import { LOOKS, ORBS, TITLES, voiceTitle } from '../rewards';
+import type { Look } from '../rewards';
 import { resetStats, useStats } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 import { VOICE_KINDS, VOICE_TONES, currentVoice, say, voicesOf } from '../voice';
@@ -48,6 +52,63 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
             accessibilityLabel={option.label}
           >
             <Text style={[styles.optionText, chosen && { color: theme.accent }]}>{option.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+interface SwatchesProps {
+  label: string;
+  options: Look[];
+  value: string;
+  /** The player's place on the career ladder: options above it are locked. */
+  held: number;
+  /** The colours shown for the option that has none of its own. */
+  plain: [string, string];
+  onChange: (id: string) => void;
+}
+
+/** Pairs of colours to choose from, some of them still locked. */
+function Swatches({ label, options, value, held, plain, onChange }: SwatchesProps) {
+  const theme = useTheme();
+  // A choice that is no longer on offer falls back to the first.
+  const current = options.some((option) => option.id === value) ? value : options[0].id;
+  return (
+    <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option) => {
+        const chosen = option.id === current;
+        const locked = option.title > held;
+        return (
+          <TouchableOpacity
+            key={option.id}
+            style={[
+              styles.swatch,
+              chosen && { backgroundColor: theme.accentSoft, borderColor: theme.accentDark },
+              locked && styles.locked,
+            ]}
+            onPress={() => onChange(option.id)}
+            disabled={locked}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: chosen, disabled: locked }}
+            accessibilityLabel={locked ? `${option.name}. Unlocks at ${TITLES[option.title].name}.` : option.name}
+          >
+            <View style={styles.dots}>
+              <View style={[styles.dot, { backgroundColor: option.accent ?? plain[0] }]} />
+              <View style={[styles.dot, styles.dotSecond, { backgroundColor: option.second ?? plain[1] }]} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={[styles.swatchName, chosen && { color: theme.accent }]} numberOfLines={1}>
+                {option.name}
+              </Text>
+              {locked && (
+                <Text style={styles.swatchLock} numberOfLines={1}>
+                  {TITLES[option.title].short}
+                </Text>
+              )}
+            </View>
+            {locked && <Lock size={13} color={COLORS.textMuted} />}
           </TouchableOpacity>
         );
       })}
@@ -100,6 +161,9 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const settings = useSettings();
   const stats = useStats();
+  const career = useCareer();
+  // What the app looks like with no look chosen: the favourite team's colours, or the default.
+  const plain = themeFor(theme.team?.id ?? null);
   const daily = useDaily();
   const [calendar, setCalendar] = useState(false);
   // The guessing game keeps a score for each level.
@@ -134,6 +198,12 @@ export default function SettingsScreen() {
         </View>
 
         <AccentScroll contentContainerStyle={{ paddingBottom: dockRoom + 12 }}>
+          <Text style={styles.group}>CAREER</Text>
+          <CareerBar />
+          <Text style={styles.note}>
+            Every game earns XP. Each new title unlocks colors, an orb or voices, below.
+          </Text>
+
           <Text style={styles.group}>VOICE</Text>
           <View style={styles.card}>
             <View style={styles.block}>
@@ -157,22 +227,33 @@ export default function SettingsScreen() {
                 {open &&
                   available.map((voice) => {
                     const chosen = voice.id === current.id;
+                    // A voice already in use stays usable, whatever the career says.
+                    const needs = voiceTitle(voice);
+                    const locked = needs > career.index && !chosen;
                     return (
                       <TouchableOpacity
                         key={voice.id}
-                        style={[styles.voice, styles.divided]}
+                        style={[styles.voice, styles.divided, locked && styles.locked]}
                         onPress={() => {
                           choose('voiceId', voice.id);
                           setOpen(false);
                         }}
+                        disabled={locked}
                         accessibilityRole="menuitem"
-                        accessibilityState={{ selected: chosen }}
-                        accessibilityLabel={`${voice.name}, ${voice.style}`}
+                        accessibilityState={{ selected: chosen, disabled: locked }}
+                        accessibilityLabel={
+                          locked
+                            ? `${voice.name}, ${voice.style}. Unlocks at ${TITLES[needs].name}.`
+                            : `${voice.name}, ${voice.style}`
+                        }
                       >
                         <View style={styles.rowText}>
                           <Text style={[styles.voiceName, chosen && { color: theme.accent }]}>{voice.name}</Text>
-                          <Text style={styles.voiceDetail}>{voice.style}</Text>
+                          <Text style={styles.voiceDetail}>
+                            {locked ? `${voice.style} · unlocks at ${TITLES[needs].name}` : voice.style}
+                          </Text>
                         </View>
+                        {locked && <Lock size={15} color={COLORS.textMuted} />}
                         {chosen && <Check size={18} color={theme.accent} />}
                       </TouchableOpacity>
                     );
@@ -460,7 +541,30 @@ export default function SettingsScreen() {
               </View>
               <ChevronRight size={20} color={COLORS.textMuted} />
             </TouchableOpacity>
+            <View style={[styles.block, styles.divided]}>
+              <Text style={styles.label}>Colors</Text>
+              <Swatches
+                label="Colors"
+                options={LOOKS}
+                value={settings.look}
+                held={career.index}
+                plain={[plain.accent, plain.second]}
+                onChange={(id) => setSetting('look', id)}
+              />
+            </View>
+            <View style={[styles.block, styles.divided]}>
+              <Text style={styles.label}>Orb</Text>
+              <Swatches
+                label="Orb"
+                options={ORBS}
+                value={settings.orb}
+                held={career.index}
+                plain={[theme.accent, theme.second]}
+                onChange={(id) => setSetting('orb', id)}
+              />
+            </View>
           </View>
+          <Text style={styles.note}>Team uses your favorite team's colors. The locked ones open as your career moves up.</Text>
         </AccentScroll>
       </View>
     </SafeAreaView>
@@ -509,6 +613,26 @@ const styles = StyleSheet.create({
   levelName: { fontSize: 14, fontWeight: '700', color: COLORS.text },
   levelTally: { fontSize: 13, color: COLORS.textMuted, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
   rowText: { flex: 1, minWidth: 0 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swatch: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    backgroundColor: '#1b1b20',
+  },
+  locked: { opacity: 0.55 },
+  dots: { flexDirection: 'row' },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  dotSecond: { marginLeft: -7 },
+  swatchName: { fontSize: 14, fontWeight: '600', color: COLORS.text },
+  swatchLock: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
   label: { fontSize: 15, fontWeight: '600', color: COLORS.text },
   hint: { fontSize: 13, color: COLORS.textMuted, lineHeight: 18, marginTop: 3 },
 });

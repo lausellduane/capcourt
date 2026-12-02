@@ -5,7 +5,10 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import type { LevelId } from '../server/src/levels';
+import { earn } from './career';
 import { today } from './daily';
+import { xpFor } from './rewards';
 
 export interface DayTally {
   /** Trades proposed on the Trade tab that passed, and that didn't. */
@@ -78,9 +81,13 @@ void AsyncStorage.getItem(STORAGE_KEY)
   })
   .catch(() => {});
 
-/** Adds to today's count of something: one, unless told how many. */
-export function tally(what: Tallied, by = 1): void {
+/**
+ * Adds to today's count of something: one, unless told how many. It earns
+ * career experience as well, more on a harder level.
+ */
+export function tally(what: Tallied, by = 1, level?: LevelId): void {
   if (by <= 0) return;
+  earn(xpFor(what, by, level));
   const date = today();
   const day = { ...NO_GAMES, ...days[date] };
   changed({ ...days, [date]: { ...day, [what]: day[what] + by } });

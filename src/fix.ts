@@ -51,7 +51,7 @@ export function recordFix(level: LevelId, tries: number, changes = 1, peeked = f
     stars: score.stars + fixStars(tries, changes),
     unaided: score.unaided + (peeked ? 0 : 1),
   });
-  tally('fixed');
+  tally('fixed', 1, level);
   track('trade_fixed', { level, tries, changes, rosters_shown: peeked, streak });
   if (streak > score.best) report('fix', level, streak);
   return streak;

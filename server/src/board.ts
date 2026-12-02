@@ -7,7 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { BOARDS, boardKind } from './boardTypes.ts';
+import { BOARDS, TITLE_MOST, boardKind } from './boardTypes.ts';
 import type { BoardRow, BoardView } from './boardTypes.ts';
 import { dailyChallenge, meetsChallenge } from './daily.ts';
 import { validateTrade } from './engine/validate.ts';
@@ -66,6 +66,11 @@ export function openBoard(path: string) {
     CREATE INDEX IF NOT EXISTS scores_by_board ON scores (board, value);
   `);
   db.exec('PRAGMA foreign_keys = ON');
+  // Job titles came after the first boards did.
+  const columns = db.prepare('PRAGMA table_info(players)').all() as { name: string }[];
+  if (!columns.some((column) => column.name === 'title')) {
+    db.exec('ALTER TABLE players ADD COLUMN title INTEGER NOT NULL DEFAULT 0');
+  }
 
   const now = () => new Date().toISOString();
   const playerOf = (id: unknown) => {
@@ -99,6 +104,16 @@ export function openBoard(path: string) {
         'INSERT INTO players (id, name, joined) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name',
       ).run(id, clean, now());
       return { name: clean };
+    },
+
+    /** The player's job title in the app, taken on trust like the scores: it only decorates the name. */
+    title(id: unknown, title: unknown): { title: number } {
+      const player = joined(id);
+      if (typeof title !== 'number' || !Number.isInteger(title) || title < 0 || title > TITLE_MOST) {
+        throw new BoardError('That is not a title this app gives.');
+      }
+      db.prepare('UPDATE players SET title = ? WHERE id = ?').run(title, player.id);
+      return { title };
     },
 
     /** Takes a player off every board and forgets them. */
@@ -159,11 +174,12 @@ export function openBoard(path: string) {
       // Best first; level on that, whoever got there first.
       const order = kind.lowerIsBetter ? 's.value ASC, s.at ASC, s.rowid ASC' : 's.value DESC, s.at ASC, s.rowid ASC';
       const rows = db
-        .prepare(`SELECT s.player, p.name, s.value FROM scores s JOIN players p ON p.id = s.player WHERE s.board = ? ORDER BY ${order}`)
-        .all(key) as { player: string; name: string; value: number }[];
+        .prepare(`SELECT s.player, p.name, p.title, s.value FROM scores s JOIN players p ON p.id = s.player WHERE s.board = ? ORDER BY ${order}`)
+        .all(key) as { player: string; name: string; title: number; value: number }[];
       const ranked: (BoardRow & { player: string })[] = rows.map((row, i) => ({
         rank: i + 1,
         name: row.name,
+        title: row.title,
         value: row.value,
         you: row.player === me,
         player: row.player,

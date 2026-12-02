@@ -30,7 +30,7 @@ export function recordHigher(level: LevelId, correct: boolean): number {
     best: Math.max(score.best, streak),
     runs: score.runs + (correct ? 0 : 1),
   });
-  tally(correct ? 'higherRight' : 'higherWrong');
+  tally(correct ? 'higherRight' : 'higherWrong', 1, level);
   // A wrong call ends the run, so `run` is then how long it lasted.
   track('higher_called', { level, correct, run: correct ? streak : score.streak });
   if (streak > score.best) report('higher', level, streak);

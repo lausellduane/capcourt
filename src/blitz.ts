@@ -39,8 +39,8 @@ export function recordBlitz(level: LevelId, right: number, wrong: number): boole
     wrong: score.wrong + wrong,
   });
   track('blitz_round_finished', { level, right, wrong, points, record });
-  tally('blitzRight', right);
-  tally('blitzWrong', wrong);
+  tally('blitzRight', right, level);
+  tally('blitzWrong', wrong, level);
   if (record) report('blitz', level, points);
   return record;
 }

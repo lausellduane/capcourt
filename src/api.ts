@@ -133,6 +133,8 @@ export const boardScore = (player: string, board: string, level: string | null, 
   post<{ kept: boolean }>('/api/board/score', { player, board, level, value });
 export const boardDaily = (player: string, date: string, proposal: TradeProposal, tries: number) =>
   post<{ kept: boolean }>('/api/board/daily', { player, date, proposal, tries });
+export const boardTitle = (player: string, title: number) =>
+  post<{ title: number }>('/api/board/title', { player, title });
 /** A board's best. `player` may be empty; with it, the server marks that player's own row. */
 export const boardView = (board: string, level: string | null, date: string | null, player: string) =>
   post<BoardView>(

@@ -34,7 +34,7 @@ export function recordMission(level: LevelId, trades: number, par: number): numb
     best: Math.max(score.best, streak),
     stars: score.stars + gmStars(trades, par),
   });
-  tally('gmWon');
+  tally('gmWon', 1, level);
   track('mission_done', { level, trades, par, streak });
   if (streak > score.best) report('gm', level, streak);
   return streak;

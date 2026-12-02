@@ -14,8 +14,10 @@ import { LEVELS } from '../../server/src/levels';
 import type { LevelId } from '../../server/src/levels';
 import { AccentScroll } from '../AccentScroll';
 import { boardView } from '../api';
-import { boardPlayer, joinBoard, leaveBoard, useBoardName } from '../board';
+import { boardPlayer, joinBoard, leaveBoard, reportTitle, useBoardName } from '../board';
 import { reportAllBests } from '../boardSync';
+import { titleNow } from '../career';
+import { TITLES } from '../rewards';
 import { today } from '../daily';
 import { DOCK_SPACE, useKeyboardVisible } from '../Dock';
 import { useTheme } from '../favorite';
@@ -113,6 +115,7 @@ export default function RanksScreen() {
       await joinBoard(typed);
       // Scores made before joining count too.
       if (first) reportAllBests();
+      if (first) reportTitle(titleNow());
       setTyped('');
       setEditing(false);
       // A moment for those reports to land before the list is asked for again.
@@ -184,8 +187,8 @@ export default function RanksScreen() {
             <View style={styles.card}>
               <Text style={styles.cardLabel}>JOIN IN</Text>
               <Text style={styles.body}>
-                Pick a name and your best scores go on the boards. Only the name and those scores are sent: no email, no
-                account. Leave whenever you like and they are deleted.
+                Pick a name and your best scores go on the boards. Only the name, your job title and those scores are
+                sent: no email, no account. Leave whenever you like and they are deleted.
               </Text>
               {nameForm('Join the leaderboard')}
               {problem ? (
@@ -330,13 +333,18 @@ export default function RanksScreen() {
                     <View
                       style={[styles.row, row.you && { backgroundColor: theme.accentSoft, borderColor: theme.accentDark }]}
                       accessible
-                      accessibilityLabel={`Rank ${row.rank}: ${row.name}${row.you ? ', you' : ''}, ${board.unit(row.value)}`}
+                      accessibilityLabel={`Rank ${row.rank}: ${row.name}${row.you ? ', you' : ''}, ${(TITLES[row.title] ?? TITLES[0]).name}, ${board.unit(row.value)}`}
                     >
                       <Text style={[styles.rank, row.rank <= 3 && { color: MEDAL[row.rank - 1] }]}>{row.rank}</Text>
-                      <Text style={[styles.name, row.you && { color: theme.accent }]} numberOfLines={1}>
-                        {row.name}
-                        {row.you ? ' (you)' : ''}
-                      </Text>
+                      <View style={styles.who}>
+                        <Text style={[styles.name, row.you && { color: theme.accent }]} numberOfLines={1}>
+                          {row.name}
+                          {row.you ? ' (you)' : ''}
+                        </Text>
+                        <Text style={styles.jobTitle} numberOfLines={1}>
+                          {(TITLES[row.title] ?? TITLES[0]).short}
+                        </Text>
+                      </View>
                       <Text style={styles.value}>{board.unit(row.value)}</Text>
                     </View>
                   </View>
@@ -442,7 +450,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   rank: { width: 26, fontSize: 15, fontWeight: '800', color: COLORS.textMuted, fontVariant: ['tabular-nums'] },
-  name: { flex: 1, fontSize: 15, fontWeight: '600', color: COLORS.text },
+  who: { flex: 1, minWidth: 0, paddingVertical: 5 },
+  name: { fontSize: 15, fontWeight: '600', color: COLORS.text },
+  jobTitle: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
   value: { fontSize: 14, fontWeight: '700', color: COLORS.text, fontVariant: ['tabular-nums'] },
   gap: { textAlign: 'center', color: COLORS.textMuted, fontSize: 14, lineHeight: 16 },
   count: { fontSize: 12, color: COLORS.textMuted, marginTop: 10 },

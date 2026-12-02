@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMemo, useSyncExternalStore } from 'react';
+import { LOOKS, ORBS } from './rewards';
+import { useSettings } from './settings';
 import { TEAMS } from './teams';
 import type { TeamColors } from './teams';
 import { COLORS } from './theme';
@@ -91,13 +93,19 @@ export interface Theme {
   onAccentDark: string;
   /** The team's second colour, used in the background glow. */
   second: string;
+  /** The two colours inside the orb. */
+  orb: { color: string; second: string };
 }
 
 const DEFAULT_SECOND = '#ff2d55';
 
-export function themeFor(teamId: string | null): Theme {
+/** The colours for a team, or for one of the looks a career unlocks when one is chosen over the team's. */
+export function themeFor(teamId: string | null, lookId = 'auto', orbId = 'auto'): Theme {
   const team = TEAMS.find((t) => t.id === teamId) ?? null;
-  const accent = team?.accent ?? COLORS.heat;
+  const look = LOOKS.find((option) => option.id === lookId);
+  const orb = ORBS.find((option) => option.id === orbId);
+  const accent = look?.accent ?? team?.accent ?? COLORS.heat;
+  const second = look?.second ?? team?.second ?? DEFAULT_SECOND;
   const accentDark = mix(accent, '#000000', 0.2);
   const ink = (on: string) => (brightness(on) > 0.6 ? '#111113' : '#ffffff');
   return {
@@ -107,12 +115,14 @@ export function themeFor(teamId: string | null): Theme {
     accentSoft: mix(COLORS.card, accent, 0.14),
     onAccent: ink(accent),
     onAccentDark: ink(accentDark),
-    second: team?.second ?? DEFAULT_SECOND,
+    second,
+    orb: { color: orb?.accent ?? accent, second: orb?.second ?? second },
   };
 }
 
-/** The colours for the chosen team; re-renders when the choice changes. */
+/** The colours in use; re-renders when the team or the chosen look changes. */
 export function useTheme(): Theme {
   const { choice } = useFavoriteState();
-  return useMemo(() => themeFor(choice), [choice]);
+  const { look, orb } = useSettings();
+  return useMemo(() => themeFor(choice, look, orb), [choice, look, orb]);
 }

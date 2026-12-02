@@ -857,6 +857,14 @@ test('the leaderboard keeps each player\'s best, ranks them, and forgets a playe
   assert.throws(() => board.report(ann, 'nonsense', 'pro', 5), BoardError);
   assert.throws(() => board.report(ann, 'dailySolved', null, 50), BoardError, 'days solved is counted here, not reported');
 
+  // A job title rides along with the name, and has to be a rung of the ladder.
+  assert.deepEqual(pro.top.map((row) => row.title), [0, 0, 0]);
+  assert.deepEqual(board.title(bob, 3), { title: 3 });
+  assert.equal(board.view('blitz', 'pro', null).top.find((row) => row.name === 'Bob')?.title, 3);
+  assert.throws(() => board.title(bob, 6), BoardError);
+  assert.throws(() => board.title(bob, 1.5), BoardError);
+  assert.throws(() => board.title('dddddddd-4444-4444-8444-dddddddddddd', 1), BoardError, 'not joined');
+
   // A new name shows at once; leaving removes the player everywhere.
   board.join(bob, 'Bobby');
   assert.ok(board.view('blitz', 'pro', null).top.some((row) => row.name === 'Bobby'));

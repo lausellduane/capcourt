@@ -77,7 +77,7 @@ export function recordGuess(level: LevelId, correct: boolean, hinted = false): n
     streak,
     best: Math.max(score.best, streak),
   });
-  tally(correct ? 'right' : 'wrong');
+  tally(correct ? 'right' : 'wrong', 1, level);
   track('verdict_called', { level, correct, hinted, streak });
   if (streak > score.best) report('guess', level, streak);
   return streak;

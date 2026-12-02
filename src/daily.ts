@@ -9,6 +9,8 @@ import { API_URL } from './api';
 import type { TradeProposal } from './api';
 import { track } from './analytics';
 import { reportDaily } from './board';
+import { earn } from './career';
+import { dailyXp } from './rewards';
 import { keyOf } from './saved';
 
 export type { DailyChallenge };
@@ -168,6 +170,7 @@ export function recordDailyTry(proposal: TradeProposal, valid: boolean): boolean
     solved: state.solved + 1,
     cheers: state.cheers + 1,
   });
+  earn(dailyXp(tries));
   reportDaily(challenge.date, proposal, tries);
   track('daily_solved', { tries, streak });
   return true;

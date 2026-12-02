@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowUpDown, Briefcase, Gavel, Swords, UserSearch, Wrench, Zap } from 'lucide-react-native';
+import { CareerBar } from './CareerBar';
 import { useTheme } from './favorite';
 import { setSetting, useSettings } from './settings';
 import type { Settings } from './settings';
@@ -37,6 +38,7 @@ export function GameSwitch() {
   useEffect(() => show(game, true), [game]);
 
   return (
+    <>
     <View style={styles.row}>
       <ScrollView
         ref={scroll}
@@ -70,11 +72,14 @@ export function GameSwitch() {
         })}
       </ScrollView>
     </View>
+    {/* Every game earns towards the same career, so it is shown on all of them. */}
+    <CareerBar />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { marginBottom: 12, borderBottomWidth: 1, borderBottomColor: COLORS.cardBorder },
+  row: { marginBottom: 10,borderBottomWidth: 1, borderBottomColor: COLORS.cardBorder },
   game: {
     flexDirection: 'row',
     alignItems: 'center',

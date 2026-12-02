@@ -33,7 +33,7 @@ export function recordNamed(level: LevelId, points: number): number {
     best: Math.max(score.best, streak),
     points: score.points + points,
   });
-  tally('whoRight');
+  tally('whoRight', 1, level);
   track('player_named', { level, points, streak });
   if (streak > score.best) report('who', level, streak);
   return streak;
