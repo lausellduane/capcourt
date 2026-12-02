@@ -100,6 +100,9 @@ const ready = AsyncStorage.getItem(STORAGE_KEY)
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ id: deviceId })).catch(() => {});
   });
 
+/** Whether this build has anywhere to send usage data at all. */
+export const ANALYTICS_AVAILABLE = KEY !== '';
+
 /** Whether anything is recorded at all: a key is set, and the player hasn't turned it off. */
 const on = () => KEY !== '' && allowed;
 

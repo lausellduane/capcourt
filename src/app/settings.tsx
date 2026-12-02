@@ -3,6 +3,8 @@ import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { AccentScroll } from '../AccentScroll';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronDown, ChevronRight, ChevronUp, Lock, Play } from 'lucide-react-native';
+import { ANALYTICS_AVAILABLE } from '../analytics';
+import { openCheckIn } from '../checkin';
 import { DOCK_SPACE } from '../Dock';
 import { LEVELS } from '../../server/src/levels';
 import type { LevelId } from '../../server/src/levels';
@@ -338,6 +340,22 @@ export default function SettingsScreen() {
               />
             </View>
           </View>
+
+          {/* An answer goes out as usage data, so the question is offered only where that is on. */}
+          {ANALYTICS_AVAILABLE && settings.analytics && (
+            <>
+              <Text style={styles.group}>FEEDBACK</Text>
+              <View style={styles.card}>
+                <TouchableOpacity style={styles.row} onPress={openCheckIn} accessibilityRole="button">
+                  <View style={styles.rowText}>
+                    <Text style={styles.label}>How is Cap Court doing?</Text>
+                    <Text style={styles.hint}>Tell us in one tap: bad, fine or good.</Text>
+                  </View>
+                  <ChevronRight size={20} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
 
           <Text style={styles.group}>SCORE</Text>
           <View style={styles.card}>

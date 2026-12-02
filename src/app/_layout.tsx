@@ -9,6 +9,8 @@ import { SCROLL_AREA_ID, WEB_SCROLLBAR } from '../AccentScroll';
 import { screen } from '../analytics';
 import { useSettings } from '../settings';
 import { BadgeNotice, Promotion } from '../CareerBar';
+import { considerAsking } from '../checkin';
+import { CheckInCard } from '../CheckInCard';
 import { Dock } from '../Dock';
 import { LaunchAnimation } from '../LaunchAnimation';
 import { TeamPicker } from '../TeamPicker';
@@ -59,6 +61,10 @@ export default function RootLayout() {
   useEffect(() => {
     screen(pathname === '/play' ? `/play/${game}` : pathname === '/' ? '/trade' : pathname);
   }, [game, pathname]);
+  // Moving between tabs is a pause in whatever the player was doing: the moment to ask how it is going, if it is time.
+  useEffect(() => {
+    considerAsking();
+  }, [pathname]);
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
@@ -108,6 +114,7 @@ export default function RootLayout() {
       {/* Not over the first-use team picker: a career carried over from earlier play waits for the app itself. */}
       {picker.loaded && !picker.open && <Promotion />}
       {picker.loaded && !picker.open && <BadgeNotice />}
+      {picker.loaded && !picker.open && <CheckInCard />}
       <LaunchAnimation />
     </SafeAreaProvider>
   );

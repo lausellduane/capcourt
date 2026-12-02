@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { LevelId } from '../server/src/levels';
 import { earn } from './career';
+import { noteUse } from './checkin';
 import { today } from './daily';
 import { xpFor } from './rewards';
 
@@ -88,6 +89,7 @@ void AsyncStorage.getItem(STORAGE_KEY)
 export function tally(what: Tallied, by = 1, level?: LevelId): void {
   if (by <= 0) return;
   earn(xpFor(what, by, level));
+  noteUse();
   const date = today();
   const day = { ...NO_GAMES, ...days[date] };
   changed({ ...days, [date]: { ...day, [what]: day[what] + by } });
