@@ -1,59 +1,29 @@
 /**
  * Today's challenge on the Trade tab: who to get to which team, how the
- * tries are going, and, once it is solved, the result to share.
+ * tries are going, and, once it is solved, the result to share as a card.
  */
 import React, { useState } from 'react';
-import { Platform, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CalendarDays, CalendarRange, CheckCircle2, ChevronDown, ChevronUp, Flame, Lock, Share2, Star } from 'lucide-react-native';
 import { ZONE_NAME, millions } from '../server/src/capView';
 import { starsFor, useDaily } from './daily';
-import type { DailyChallenge } from './daily';
 import { DailyCalendar } from './DailyCalendar';
+import { DailyShareSheet, shortDate } from './DailyShare';
 import { useTheme } from './favorite';
 import { Confetti } from './flair';
 import { COLORS } from './theme';
-
-const shortDate = (date: string) => {
-  const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
-
-const resultText = (challenge: DailyChallenge, tries: number, streak: number) =>
-  [
-    `Cap Court daily challenge, ${shortDate(challenge.date)}`,
-    `Got ${challenge.player.name} to the ${challenge.to.name} legally in ${tries} ${tries === 1 ? 'try' : 'tries'}. ${'★'.repeat(starsFor(tries))}${'☆'.repeat(3 - starsFor(tries))}`,
-    streak > 1 ? `${streak} days in a row.` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
 
 export function DailyBanner() {
   const theme = useTheme();
   const daily = useDaily();
   // One line until it is tapped open, to leave the screen to the trade.
   const [expanded, setExpanded] = useState(false);
-  const [note, setNote] = useState('');
+  const [sharing, setSharing] = useState(false);
   const [calendar, setCalendar] = useState(false);
   const { challenge } = daily;
   if (!challenge) return null;
 
   const solved = daily.solvedIn !== null;
-
-  const share = async () => {
-    const message = resultText(challenge, daily.solvedIn ?? daily.tries, daily.streak);
-    try {
-      if (Platform.OS !== 'web') {
-        await Share.share({ message });
-      } else if (typeof navigator.share === 'function') {
-        await navigator.share({ text: message });
-      } else {
-        await navigator.clipboard.writeText(message);
-        setNote('Copied. Paste it anywhere.');
-      }
-    } catch {
-      // Closing the share menu without choosing is not an error.
-    }
-  };
 
   return (
     <View style={[styles.banner, { borderColor: solved ? '#166534' : theme.accentDark }]}>
@@ -103,6 +73,10 @@ export function DailyBanner() {
       </TouchableOpacity>
       </View>
       <DailyCalendar visible={calendar} onClose={() => setCalendar(false)} />
+      <DailyShareSheet
+        result={sharing && solved ? { challenge, tries: daily.solvedIn!, streak: daily.streak } : null}
+        onClose={() => setSharing(false)}
+      />
 
       {expanded && (
         <View style={styles.body}>
@@ -124,9 +98,9 @@ export function DailyBanner() {
               </Text>
               <TouchableOpacity
                 style={[styles.share, { borderColor: theme.accentDark, backgroundColor: theme.accentSoft }]}
-                onPress={share}
+                onPress={() => setSharing(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Share your result"
+                accessibilityLabel="Share your result as a picture"
               >
                 <Share2 size={14} color={theme.accent} />
                 <Text style={[styles.shareText, { color: theme.accent }]}>Share</Text>
@@ -156,7 +130,6 @@ export function DailyBanner() {
               </Text>
             </>
           )}
-          {note ? <Text style={styles.how}>{note}</Text> : null}
         </View>
       )}
     </View>

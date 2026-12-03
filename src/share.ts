@@ -253,10 +253,10 @@ export async function copyWebImage(blob: Blob): Promise<boolean> {
 }
 
 /** Saves the picture as a file. */
-export function downloadWebImage(url: string): void {
+export function downloadWebImage(url: string, name = 'capcourt-trade.png'): void {
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'capcourt-trade.png';
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   link.remove();
