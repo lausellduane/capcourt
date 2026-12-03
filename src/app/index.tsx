@@ -109,7 +109,7 @@ export default function CapCourtScreen() {
         setEvaluation(result);
         // Only a trade the user proposed scores: not a tapped fix, nor a saved trade opened again.
         // Nor does asking how a player could get to a team: that is a question, and the answer is on the screen.
-        const asking = Boolean(result.ways);
+        const asking = result.ways !== undefined;
         if (reusable && !asking) recordTrade(result.proposal, result.result.valid);
         // A trade spoken, typed or fixed with a tap is a try at the daily challenge; opening a saved one isn't.
         if (daily && !asking && recordDailyTry(result.proposal, result.result.valid)) mark('milestone');

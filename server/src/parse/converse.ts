@@ -262,29 +262,63 @@ function waysToTake(asked: TradeProposal, whole: TradeProposal, league: League):
   const result = validateTrade(whole, league);
   if (result.valid) return undefined;
   const { suggestions: packages, total } = returnPackages(asked, giver, taker, league);
-  if (total === 0) return undefined;
-
   const others = elsewhere(whole, league);
-  const suggestions = [...packages, ...others];
   const names = players.map((p) => `${p.name} (${money(p.salary)})`);
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   const nick = teamNickname(taker);
+  const them = players.length > 1 ? 'them' : 'him';
+  if (total === 0) return noWay();
+  const suggestions = [...packages, ...others];
   const simplest = packages[0].description.replace(/^.*? sends back /, '').replace(/\.$/, '');
-  const count =
-    total === 1
-      ? `There is one way to make it work: sending back ${simplest}.`
-      : `I found ${total} ways to make it work. The simplest sends back ${simplest}.`;
-  const other = others.length > 0 ? ` Or another team could take ${players.length > 1 ? 'them' : 'him'} outright.` : '';
+  return answer(
+    `The ${nick} can't take ${who} without sending salary back. ${
+      total === 1
+        ? `There is one way to make it work: sending back ${simplest}.`
+        : `I found ${total} ways to make it work. The simplest sends back ${simplest}.`
+    }${others.length > 0 ? ` Or another team could take ${them} outright.` : ''} Tap one to use it.`,
+    suggestions,
+    total,
+  );
+
+  /**
+   * Nothing the two teams could send each other gets the players there. The answer says why, and
+   * offers only what still moves every player asked about: a fix that leaves one out answers a
+   * different question.
+   */
+  function noWay(): Evaluation {
+    const blocked = result.issues.filter((issue) => issue.code === 'NO_TRADE_CLAUSE' || issue.code === 'NOT_YET_TRADABLE');
+    if (blocked.length > 0) {
+      return answer(`${blocked.map((issue) => issue.message).join(' ')} So there is no way to send ${them} to the ${nick} right now.`, [], 0);
+    }
+    const moved = (proposal: TradeProposal) =>
+      players.every((p) => proposal.transfers.some((t) => t.asset.kind === 'player' && t.asset.playerId === p.id));
+    const fixes = [...others, ...suggestFixes(whole, league, 12)].filter((fix) => moved(fix.proposal));
+    const why = result.issues.filter((issue) => issue.severity === 'violation' && issue.code !== 'EMPTY_SIDE').slice(0, 2);
+    return answer(
+      fixes.length > 0
+        ? `The ${nick} can't take ${who} by sending players back alone. ${fixes.length === 1 ? 'There is one way' : `I found ${fixes.length} ways`} to make it work with more changes. Tap one to use it.`
+        : `I couldn't find a way to get ${who} to the ${nick}. ${why.map((issue) => issue.message).join(' ')}`,
+      fixes,
+      fixes.length,
+    );
+  }
+
+  function answer(reply: string, suggestions: Suggestion[], ways: number): Evaluation {
+  // What is shown is the trade as it was asked for: the token return would only be one more thing to explain.
+  // That nothing comes back is the question being answered, not a problem to report on its own.
+  const plain = validateTrade(asked, league);
+  const shown = { ...plain, issues: plain.issues.filter((issue) => issue.code !== 'EMPTY_SIDE') };
   return {
     status: 'validated',
-    reply: `The ${nick} can't take ${who} without sending salary back. ${count}${other} Tap one to use it.`,
-    proposal: whole,
-    trade: describeTrade(whole, league),
-    result,
+    reply,
+    proposal: asked!,
+    trade: describeTrade(asked, league),
+    result: shown,
     suggestions,
     why: [],
-    ways: total,
+    ways,
   };
+  }
 }
 
 /**

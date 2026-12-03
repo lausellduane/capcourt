@@ -65,8 +65,8 @@ test('names the recognizer mangled are matched by sound', async () => {
   assert.deepEqual(await heardAs('Lakers send Hatchimura and Gabe Vinsent to Dallas'), [
     'LAL>DAL rui-hachimura',
     'LAL>DAL gabe-vincent',
-    // Nothing was said to come back, so the least Dallas can send is filled in.
-    'DAL>LAL $110000',
+    // Nothing was said to come back and Dallas can't simply take them, so the trade is shown as
+    // said, with the ways it could work offered alongside.
   ]);
 });
 

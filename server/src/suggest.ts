@@ -325,6 +325,10 @@ const MAX_BACK = 3;
  * smaller set with a passenger. Fewest players first, then the least salary; one
  * is shown for each best-paid player in it, with a count of the others like it.
  * `total` is how many were found in all.
+ *
+ * When no set works on its own, usually because the sending team would end up with too
+ * many players, each is tried again with the sending team adding one more of its own,
+ * the lowest-paid that makes it legal.
  */
 export function returnPackages(
   proposal: TradeProposal,
@@ -341,34 +345,48 @@ export function returnPackages(
     .filter((p) => !moving.has(p.id) && !p.noTradeClause && !p.twoWay && !(p.tradableOn && p.tradableOn > date))
     .sort((a, b) => b.salary - a.salary);
 
-  const found: { players: typeof pool; proposal: TradeProposal; result: ValidationResult }[] = [];
-  const works: number[][] = [];
-  const tryOut = (picked: number[]) => {
-    if (works.some((set) => set.every((i) => picked.includes(i)))) return;
-    const players = picked.map((i) => pool[i]);
-    const whole: TradeProposal = {
-      ...proposal,
-      transfers: [
-        ...proposal.transfers,
-        ...players.map((player) => ({ from: taker, to: giver, asset: { kind: 'player' as const, playerId: player.id } })),
-      ],
-    };
-    const result = validateTrade(whole, league);
-    if (result.valid) found.push({ players, proposal: whole, result });
-    return result.valid;
-  };
-  for (let size = 1; size <= MAX_BACK; size++) {
-    const fresh: number[][] = [];
-    const walk = (start: number, picked: number[]) => {
-      if (picked.length === size) {
-        if (tryOut(picked)) fresh.push(picked);
-        return;
+  type Player = (typeof pool)[number];
+  const found: { players: Player[]; extra?: Player; proposal: TradeProposal; result: ValidationResult }[] = [];
+  // The sending team's other players, lowest-paid first, to go along when the numbers need one more.
+  const extras = league.teams[giver].roster
+    .filter((p) => !moving.has(p.id) && !p.noTradeClause && !p.twoWay && !(p.tradableOn && p.tradableOn > date))
+    .sort((a, b) => a.salary - b.salary);
+  const search = (withExtra: boolean) => {
+    const works: number[][] = [];
+    const tryOut = (picked: number[]) => {
+      if (works.some((set) => set.every((i) => picked.includes(i)))) return false;
+      const players = picked.map((i) => pool[i]);
+      for (const extra of withExtra ? extras : [undefined]) {
+        const whole: TradeProposal = {
+          ...proposal,
+          transfers: [
+            ...proposal.transfers,
+            ...(extra ? [{ from: giver, to: taker, asset: { kind: 'player' as const, playerId: extra.id } }] : []),
+            ...players.map((player) => ({ from: taker, to: giver, asset: { kind: 'player' as const, playerId: player.id } })),
+          ],
+        };
+        const result = validateTrade(whole, league);
+        if (!result.valid) continue;
+        found.push({ players, ...(extra ? { extra } : {}), proposal: whole, result });
+        return true;
       }
-      for (let i = start; i < pool.length; i++) walk(i + 1, [...picked, i]);
+      return false;
     };
-    walk(0, []);
-    works.push(...fresh);
-  }
+    for (let size = 1; size <= MAX_BACK; size++) {
+      const fresh: number[][] = [];
+      const walk = (start: number, picked: number[]) => {
+        if (picked.length === size) {
+          if (tryOut(picked)) fresh.push(picked);
+          return;
+        }
+        for (let i = start; i < pool.length; i++) walk(i + 1, [...picked, i]);
+      };
+      walk(0, []);
+      works.push(...fresh);
+    }
+  };
+  search(false);
+  if (found.length === 0) search(true);
 
   const total = (players: typeof pool) => players.reduce((sum, p) => sum + p.salary, 0);
   found.sort((a, b) => a.players.length - b.players.length || total(a.players) - total(b.players));
@@ -378,15 +396,17 @@ export function returnPackages(
   const suggestions = found
     .filter(({ players }) => !shown.has(players[0].id) && Boolean(shown.add(players[0].id)))
     .slice(0, limit)
-    .map(({ players, proposal: whole, result }) => {
+    .map(({ players, extra, proposal: whole, result }) => {
       const names = list(players.map((p) => `${p.name} (${money(p.salary)})`));
+      const along = extra ? `${league.teams[giver].name} adds ${extra.name} (${money(extra.salary)})` : '';
       const similar = (kinds.get(players[0].id) ?? 1) - 1;
       return {
-        description: `${team.name} sends back ${names}.`,
+        description: `${team.name} sends back ${names}${along ? `, and ${along}` : ''}.`,
         // The best-paid player leads, as the one the package is about; the rest go on a line below.
         lines: [
           `${team.name} sends back ${players[0].name} (${money(players[0].salary)})`,
           ...(players.length > 1 ? [`with ${list(players.slice(1).map((p) => `${p.name} (${money(p.salary)})`))}`] : []),
+          ...(along ? [along] : []),
         ],
         proposal: whole,
         result,
