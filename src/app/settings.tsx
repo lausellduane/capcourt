@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { AccentScroll } from '../AccentScroll';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronDown, ChevronRight, ChevronUp, Lock, Play } from 'lucide-react-native';
@@ -27,6 +27,9 @@ import type { Look } from '../rewards';
 import { resetStats, useStats } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
 import { VOICE_KINDS, VOICE_TONES, currentVoice, say, voicesOf } from '../voice';
+
+/** Where the privacy policy is published. */
+const PRIVACY_URL = 'https://capcourt.app/privacy/';
 
 const SAMPLE = 'That trade works. Miami would finish five million below the first apron.';
 
@@ -339,6 +342,18 @@ export default function SettingsScreen() {
                 aria-labelledby="usage-data"
               />
             </View>
+            <TouchableOpacity
+              style={[styles.row, styles.divided]}
+              onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})}
+              accessibilityRole="link"
+              accessibilityLabel="Privacy policy. Opens in your browser"
+            >
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Privacy policy</Text>
+                <Text style={styles.hint}>What the app handles and what it doesn't, in full.</Text>
+              </View>
+              <ChevronRight size={20} color={COLORS.textMuted} />
+            </TouchableOpacity>
           </View>
 
           {/* An answer goes out as usage data, so the question is offered only where that is on. */}
