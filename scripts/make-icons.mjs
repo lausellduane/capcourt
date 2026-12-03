@@ -115,6 +115,8 @@ function write(path, options) {
 // What app.json points at.
 write('assets/icon.png', { size: 1024, markHeight: 0.56, shape: 'square' });
 write('assets/adaptive-icon.png', { size: 1024, markHeight: 0.4 });
+// The launch screen on iOS: the mark alone, on the dark background app.json gives it.
+write('assets/splash-icon.png', { size: 1024, markHeight: 0.26 });
 write('assets/favicon.png', { size: 96, markHeight: 0.6, shape: 'rounded' });
 
 // The Android project keeps its own copies, one per screen density.
