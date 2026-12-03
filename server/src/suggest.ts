@@ -6,6 +6,10 @@ export interface Suggestion {
   description: string;
   proposal: TradeProposal;
   result: ValidationResult;
+  /** The same fix as short lines for a screen, one for each team's part, the biggest change first. */
+  lines?: string[];
+  /** How many other fixes were found that make the same biggest change and differ only in the smaller ones. */
+  similar?: number;
 }
 
 /** Problems a team can fix by sending out another player or taking back one fewer. */
@@ -207,6 +211,33 @@ function describe(moves: Move[]): string {
   return `${clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}` : clauses[0]}.`;
 }
 
+/** The changes as short lines, the biggest first: what a card shows where a sentence would be too much. */
+function linesOf(moves: Move[]): string[] {
+  const lines: { text: string; size: number }[] = [];
+  const adds = new Map<string, { team: string; players: string[]; size: number }>();
+  for (const move of moves) {
+    if (!move.adds) {
+      lines.push({ text: move.description.replace(/\.$/, ''), size: move.size });
+      continue;
+    }
+    const group = adds.get(move.adds.team) ?? { team: move.adds.team, players: [], size: 0 };
+    group.players.push(move.adds.player);
+    group.size = Math.max(group.size, move.size);
+    adds.set(move.adds.team, group);
+  }
+  for (const { team, players, size } of adds.values()) lines.push({ text: `${team} adds ${list(players)}`, size });
+  return lines.sort((a, b) => b.size - a.size).map((line) => line.text);
+}
+
+/**
+ * What a fix is mainly about: its biggest change. Fixes that share it differ only in which
+ * low-paid players make up the rest, and showing five of those tells the user one thing five times.
+ */
+const headlineOf = (moves: Move[]) => {
+  const biggest = [...moves].sort((a, b) => b.size - a.size)[0];
+  return biggest.adds ? `${biggest.adds.team}+${biggest.adds.player}` : biggest.description;
+};
+
 const list = (items: string[]) =>
   items.length <= 1
     ? (items[0] ?? '')
@@ -233,7 +264,7 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
     proposal: TradeProposal;
     result: ValidationResult;
   }
-  const found: (Suggestion & { size: number })[] = [];
+  const found: (Suggestion & { size: number; headline: string })[] = [];
   const seen = new Set<string>([keyOf(proposal)]);
   let frontier: Attempt[] = [{ moves: [], proposal, result: base }];
 
@@ -252,9 +283,11 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
         if (result.valid) {
           found.push({
             description: describe(moves),
+            lines: linesOf(moves),
             proposal: move.proposal,
             result,
             size: moves.reduce((sum, m) => sum + m.size, 0),
+            headline: headlineOf(moves),
           });
         } else if (!move.drops) {
           next.push({ moves, proposal: move.proposal, result });
@@ -267,9 +300,17 @@ export function suggestFixes(proposal: TradeProposal, league: League, limit = 5)
     frontier = next.sort((a, b) => problems(a) - problems(b) || size(a) - size(b)).slice(0, BEAM);
   }
 
-  // Smallest change to the original deal first.
+  // Smallest change to the original deal first, and one fix for each main change: the smallest of
+  // its kind, with a count of the others like it. So the choices offered are really different.
+  const kinds = new Map<string, number>();
+  for (const fix of found) kinds.set(fix.headline, (kinds.get(fix.headline) ?? 0) + 1);
+  const shown = new Set<string>();
   return found
     .sort((a, b) => a.size - b.size)
+    .filter((fix) => !shown.has(fix.headline) && Boolean(shown.add(fix.headline)))
     .slice(0, limit)
-    .map(({ size: _size, ...suggestion }) => suggestion);
+    .map(({ size: _size, headline, ...suggestion }) => {
+      const similar = (kinds.get(headline) ?? 1) - 1;
+      return similar > 0 ? { ...suggestion, similar } : suggestion;
+    });
 }

@@ -490,7 +490,22 @@ export default function CapCourtScreen() {
                       disabled={busy}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.suggestionText}>{suggestion.description}</Text>
+                      {suggestion.lines?.length ? (
+                        <>
+                          {suggestion.lines.map((line, n) => (
+                            <Text key={n} style={n === 0 ? styles.suggestionLead : styles.suggestionRest}>
+                              {line}
+                            </Text>
+                          ))}
+                          {suggestion.similar ? (
+                            <Text style={styles.suggestionSimilar}>
+                              {suggestion.similar} more like this, with other players making up the rest
+                            </Text>
+                          ) : null}
+                        </>
+                      ) : (
+                        <Text style={styles.suggestionText}>{suggestion.description}</Text>
+                      )}
                     </PressScale>
                   ))}
                 </View>
@@ -799,6 +814,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   suggestionText: { color: COLORS.text, fontSize: 14, lineHeight: 20 },
+  suggestionLead: { fontSize: 14, fontWeight: '700', color: COLORS.text, lineHeight: 19 },
+  suggestionRest: { fontSize: 13, color: COLORS.text, lineHeight: 18, marginTop: 2 },
+  suggestionSimilar: { fontSize: 12, color: COLORS.textMuted, lineHeight: 16, marginTop: 4 },
 
   busy: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
   busyText: { color: COLORS.textMuted, fontSize: 14 },

@@ -25,6 +25,10 @@ export interface TradeLeg {
 export interface Suggestion {
   description: string;
   proposal: TradeProposal;
+  /** The fix as short lines, the biggest change first. Missing from an older server. */
+  lines?: string[];
+  /** How many other fixes make the same biggest change with different smaller ones. */
+  similar?: number;
 }
 
 export interface Evaluation {
