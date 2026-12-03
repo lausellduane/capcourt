@@ -1,4 +1,5 @@
 import { MISHEARINGS } from '../data/mishearings-2026-27.ts';
+import { HEARD } from '../data/mishearings-heard.ts';
 import type { League, TeamId, TradeProposal } from '../types.ts';
 import type { Extractor } from './claude.ts';
 import { ALL_IN_TRADE } from './interpret.ts';
@@ -72,7 +73,7 @@ const PLAIN_WORDS = new Set(
    i im ive id ill we were weve wed you youre they theyre he hes she it its that thats this these those there theres here heres what whats who how why when where
    is are was be been being am do does did done have has had get go goes going gone went head heads heading come comes coming
    would could should can will might may must lets let make makes making made see think thinking thought want wants like love say says mean feel guess know
-   if suppose imagine maybe perhaps please okay ok alright right yeah yes no not just only really actually basically honestly simply kind sort
+   if suppose imagine maybe perhaps probably possibly definitely certainly surely obviously apparently literally please okay ok alright right yeah yes no not just only really actually basically honestly simply kind sort
    idea thinking thought plan deal trade swap move package return exchange side sides way ways direction other others another each both all same straight even one two three
    team teams guy guys player players man big wing guard forward center star rookie veteran vet
    over there well now today hear me out listen look boom done easy simple quick real talk imo
@@ -310,7 +311,8 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
         const chunk = words.slice(i, i + n);
         // Not across a comma or a full stop, though the last word may end a sentence.
         if (chunk.some((w, k) => w === ',' || (w.includes('.') && k < n - 1))) continue;
-        const id = MISHEARINGS[normalize(chunk.join(' '))];
+        const heard = normalize(chunk.join(' '));
+        const id = MISHEARINGS[heard] ?? HEARD[heard];
         const player = id ? everyone.find((m) => m.player.id === id) : undefined;
         if (player) hit = { length: n, name: player.words.join(' '), stop: chunk[n - 1].endsWith('.') ? '.' : '' };
       }
@@ -348,7 +350,8 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
   const soundsLike = (a: string, b: string) =>
     a === b ||
     editDistance(a, b) <= Math.max(1, Math.floor(Math.max(a.length, b.length) / 4)) ||
-    (soundCode(a).length >= 3 && soundCode(a) === soundCode(b));
+    (soundCode(a) === soundCode(b) &&
+      (soundCode(a).length >= 3 || (soundCode(a).length === 2 && a[0] === b[0] && editDistance(a, b) <= 2)));
   /** A name as its words, without "Jr." and the like. */
   const wordsOf = (name: string) =>
     normalize(name)
@@ -823,7 +826,11 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
       return parseAll(t);
     } catch (e) {
       if (!(e instanceof Unclear)) throw e;
-      throw e.message === HELP && doubt.message !== HELP ? doubt : e;
+      if (e.message === HELP && doubt.message !== HELP) throw doubt;
+      // Both stopped at a name, and the looser reading's is the smaller part of the other's: it had
+      // already set aside the teams and ordinary words around it, so its question is the sharper one.
+      if (doubt.unknown && e.unknown && e.unknown !== doubt.unknown && e.unknown.includes(doubt.unknown)) throw doubt;
+      throw e;
     }
   };
 

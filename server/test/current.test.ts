@@ -995,3 +995,28 @@ test('a dump is given a token return, and teams that could take the contract are
   const star = everyone.sort((a, b) => b.player.salary - a.player.salary)[0].player;
   assert.match((await turn(`who can take ${star.name}`)).reply, /No team can take/);
 });
+
+test('a name the phone garbled, and the answer that follows, both reach the player', async () => {
+  const turn = (text: string, pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, pending, date: '2026-12-03' }, currentLeague, rules);
+  const murray = Object.values(currentLeague.teams)
+    .flatMap((team) => team.roster.map((player) => ({ player, team })))
+    .find(({ player }) => player.id === 'dejounte-murray');
+  if (!murray) return; // He has left the data: nothing to check against.
+  const other = Object.values(currentLeague.teams).find((team) => team.id !== murray.team.id)!;
+  const moved = (t: TurnResult) =>
+    validated(t).proposal.transfers.some((x) => x.asset.kind === 'player' && x.asset.playerId === 'dejounte-murray' && x.to === other.id);
+
+  // What the phone wrote for "Dejounte Murray" is known.
+  assert.ok(moved(await turn(`${murray.team.name} trade the Gente Mary to the ${other.name}`)));
+
+  // A word of doubt is not a player: the question is about the name, not about "probably".
+  const asked = await turn(`the ${murray.team.name} probably can trade Dejounte Zzyzx to the ${other.name}`);
+  assert.equal(asked.status, 'clarify');
+  assert.doesNotMatch(asked.reply, /probably/);
+  assert.match(asked.reply, /couldn't find a player called "dejounte zzyzx"/i);
+
+  // The answer, misheard again but sounding right, settles it.
+  if (asked.status !== 'clarify') return;
+  assert.ok(moved(await turn('I said the dejounte marry', asked.pending)));
+});
