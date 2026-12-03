@@ -29,6 +29,7 @@ import { track } from '../analytics';
 import { talk, validate } from '../api';
 import type { Choice, Evaluation, PendingQuestion, Suggestion, TradeProposal, TurnResult } from '../api';
 import { CapPicture } from '../CapPicture';
+import { useOrbForm } from '../career';
 import { meetsChallenge, openDaily, recordDailyTry, useDaily } from '../daily';
 import { DailyBanner } from '../DailyBanner';
 import { mark } from '../feedback';
@@ -265,6 +266,7 @@ export default function CapCourtScreen() {
 
   // ---- The orb: what the app is doing right now ----
   const speaking = useSpeaking();
+  const orbForm = useOrbForm();
   const orbState: OrbState = listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
   const orbLabel = { idle: '', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' }[orbState];
   const started = turns.length > 0 || evaluation !== null;
@@ -334,7 +336,7 @@ export default function CapCourtScreen() {
         {started && !keyboardUp && (
           <View style={styles.orbRow}>
             <Pressable style={styles.orbRowOrb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
-              <Orb state={orbState} size={34} color={theme.orb.color} second={theme.orb.second} />
+              <Orb state={orbState} size={34} color={theme.orb.color} second={theme.orb.second} form={orbForm} />
               <Text style={styles.orbRowText}>{orbLabel || 'Tap to speak'}</Text>
             </Pressable>
             <TouchableOpacity style={styles.newTrade} onPress={reset} accessibilityRole="button" accessibilityLabel="New trade">
@@ -354,7 +356,7 @@ export default function CapCourtScreen() {
             <View style={styles.empty}>
               {!keyboardUp && (
                 <Pressable style={styles.orb} onPress={tapOrb} accessibilityRole="button" accessibilityLabel={orbHint}>
-                  <Orb state={orbState} size={128} color={theme.orb.color} second={theme.orb.second} />
+                  <Orb state={orbState} size={128} color={theme.orb.color} second={theme.orb.second} form={orbForm} />
                   <Text style={styles.orbText}>{orbLabel}</Text>
                 </Pressable>
               )}

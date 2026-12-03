@@ -90,6 +90,12 @@ export const ORBS: Look[] = [
   { id: 'champagne', name: 'Champagne', title: 5, accent: '#fde68a', second: '#f5f5f4' },
 ];
 
+/**
+ * The orb's forms, one for each title, plainest first: each rung makes it glow further, burn
+ * brighter and move faster. Orb.tsx holds what each form looks like.
+ */
+export const ORB_FORM_NAMES = ['Spark', 'Glow', 'Flare', 'Blaze', 'Radiant', 'Supernova'];
+
 /** The place on the ladder that unlocks a voice: the first of each kind is free, and each rung adds one more. */
 export const voiceTitle = (voice: Voice) =>
   Math.min(Math.max(voicesOf(voice.kind).findIndex((v) => v.id === voice.id), 0), TITLES.length - 2);
@@ -99,7 +105,8 @@ export function unlocksAt(index: number): string[] {
   const voices = index > 0 ? VOICES.filter((voice) => voiceTitle(voice) === index).map((voice) => voice.name) : [];
   return [
     ...LOOKS.filter((look) => look.accent && look.title === index).map((look) => `${look.name} colors`),
-    ...ORBS.filter((orb) => orb.accent && orb.title === index).map((orb) => `${orb.name} orb`),
+    ...(index > 0 && ORB_FORM_NAMES[index] ? [`Orb form: ${ORB_FORM_NAMES[index]}`] : []),
+    ...ORBS.filter((orb) => orb.accent && orb.title === index).map((orb) => `${orb.name} orb colors`),
     ...(voices.length > 0 ? [`Voices: ${voices.join(', ')}`] : []),
   ];
 }

@@ -9,6 +9,7 @@ import { track } from './analytics';
 import { reportTitle } from './board';
 import type { DayTally, Tallied } from './days';
 import { TITLES, dailyXp, titleIndexOf, xpFor } from './rewards';
+import { useSettings } from './settings';
 
 interface State {
   xp: number;
@@ -112,4 +113,14 @@ export function useCareer() {
     seen: Math.min(current.seen, index),
     promoted: current.loaded && index > current.seen,
   };
+}
+
+/**
+ * The form the orb takes: the one the player's title has reached, or an
+ * earlier one they chose to keep. Never one they haven't reached.
+ */
+export function useOrbForm(): number {
+  const { index } = useCareer();
+  const { orbForm } = useSettings();
+  return orbForm === null ? index : Math.max(0, Math.min(orbForm, index));
 }

@@ -10,7 +10,7 @@ import { LEVELS } from '../../server/src/levels';
 import type { LevelId } from '../../server/src/levels';
 import { resetBlitz, useBlitzScores } from '../blitz';
 import { CareerBar } from '../CareerBar';
-import { useCareer } from '../career';
+import { useCareer, useOrbForm } from '../career';
 import { resetChallenges, useChallengeScore } from '../challenge';
 import { resetGm, useGmScores } from '../gm';
 import { resetWho, useWhoScores } from '../who';
@@ -22,7 +22,8 @@ import { resetHigher, useHigherScores } from '../higher';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
-import { LOOKS, ORBS, TITLES, voiceTitle } from '../rewards';
+import { Orb } from '../Orb';
+import { LOOKS, ORBS, ORB_FORM_NAMES, TITLES, voiceTitle } from '../rewards';
 import type { Look } from '../rewards';
 import { resetStats, useStats } from '../stats';
 import { COLORS, CONTENT_WIDTH } from '../theme';
@@ -167,6 +168,7 @@ export default function SettingsScreen() {
   const settings = useSettings();
   const stats = useStats();
   const career = useCareer();
+  const orbForm = useOrbForm();
   // What the app looks like with no look chosen: the favourite team's colours, or the default.
   const plain = themeFor(theme.team?.id ?? null);
   const daily = useDaily();
@@ -614,6 +616,52 @@ export default function SettingsScreen() {
                 onChange={(id) => setSetting('orb', id)}
               />
             </View>
+            {/* The orb grows with the career; an earlier form can be kept by anyone who liked it better. */}
+            <View style={[styles.block, styles.divided]}>
+              <View style={styles.formHead}>
+                <View style={styles.rowText}>
+                  <Text style={styles.label}>Orb form</Text>
+                  <Text style={styles.hint}>
+                    It glows further and moves faster with each title. Latest follows your career; or keep an earlier
+                    one.
+                  </Text>
+                </View>
+                <View style={styles.formPreview}>
+                  <Orb state="idle" size={44} color={theme.orb.color} second={theme.orb.second} form={orbForm} />
+                </View>
+              </View>
+              <View style={styles.forms} accessibilityRole="radiogroup" accessibilityLabel="Orb form">
+                {[null, ...TITLES.map((_, i) => i)].map((form) => {
+                  const locked = form !== null && form > career.index;
+                  const chosen = settings.orbForm === form;
+                  const name = form === null ? 'Latest' : ORB_FORM_NAMES[form];
+                  return (
+                    <TouchableOpacity
+                      key={String(form)}
+                      style={[
+                        styles.form,
+                        chosen && { backgroundColor: theme.accentSoft, borderColor: theme.accentDark },
+                        locked && styles.locked,
+                      ]}
+                      onPress={() => setSetting('orbForm', form)}
+                      disabled={locked}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: chosen, disabled: locked }}
+                      accessibilityLabel={
+                        form === null
+                          ? `Latest: ${ORB_FORM_NAMES[career.index]}, and each new one as you earn it`
+                          : locked
+                            ? `${name}. Unlocks at ${TITLES[form].name}.`
+                            : name
+                      }
+                    >
+                      {locked && <Lock size={12} color={COLORS.textMuted} />}
+                      <Text style={[styles.formText, chosen && { color: theme.accent }]}>{name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
           </View>
           <Text style={styles.note}>Team uses your favorite team's colors. The locked ones open as your career moves up.</Text>
         </AccentScroll>
@@ -664,6 +712,22 @@ const styles = StyleSheet.create({
   levelName: { fontSize: 14, fontWeight: '700', color: COLORS.text },
   levelTally: { fontSize: 13, color: COLORS.textMuted, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
   rowText: { flex: 1, minWidth: 0 },
+  formHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  // Room for the glow, which reaches past the ball itself.
+  formPreview: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
+  forms: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  form: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    backgroundColor: '#1b1b20',
+  },
+  formText: { fontSize: 13, fontWeight: '700', color: COLORS.text },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatch: {
     flexBasis: '47%',

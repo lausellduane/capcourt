@@ -34,6 +34,8 @@ export interface Settings {
   /** The app's colours and the orb's, each one of those a career unlocks; 'auto' follows the favourite team. */
   look: string;
   orb: string;
+  /** The orb's form, as a place on the career ladder; null is the one the player's title has reached. */
+  orbForm: number | null;
 }
 
 const STORAGE_KEY = 'capcourt.settings.v1';
@@ -48,6 +50,7 @@ const DEFAULTS: Settings = {
   game: 'guess',
   look: 'auto',
   orb: 'auto',
+  orbForm: null,
 };
 
 let settings = DEFAULTS;
@@ -69,7 +72,7 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   changed({ ...settings, [key]: value });
   // Every setting is a switch or a choice from a list, so its value says nothing about the player.
   // Which game is on show is left out: opening a game is already recorded as a screen.
-  if (key !== 'game') track('setting_changed', { setting: key, value: value as string | boolean | null });
+  if (key !== 'game') track('setting_changed', { setting: key, value: value as string | number | boolean | null });
   void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings)).catch(() => {});
 }
 
