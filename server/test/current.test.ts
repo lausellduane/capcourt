@@ -5,7 +5,7 @@ import { canTake, tradablePicks } from '../src/draft.ts';
 import { interpretTrade } from '../src/parse/interpret.ts';
 import { currentLeague } from '../src/data/current-2026-27.ts';
 import type { Extractor } from '../src/parse/claude.ts';
-import { handleTurn } from '../src/parse/converse.ts';
+import { alikeByEar, handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
 import { dailyChallenge, meetsChallenge } from '../src/daily.ts';
@@ -1011,12 +1011,67 @@ test('a name the phone garbled, and the answer that follows, both reach the play
   assert.ok(moved(await turn(`${murray.team.name} trade the Gente Mary to the ${other.name}`)));
 
   // A word of doubt is not a player: the question is about the name, not about "probably".
-  const asked = await turn(`the ${murray.team.name} probably can trade Dejounte Zzyzx to the ${other.name}`);
+  const asked = await turn(`the ${murray.team.name} probably can trade Blorptastic Vennix to the ${other.name}`);
   assert.equal(asked.status, 'clarify');
   assert.doesNotMatch(asked.reply, /probably/);
-  assert.match(asked.reply, /couldn't find a player called "dejounte zzyzx"/i);
+  assert.match(asked.reply, /couldn't find a player called "blorptastic vennix"/i);
 
   // The answer, misheard again but sounding right, settles it.
   if (asked.status !== 'clarify') return;
   assert.ok(moved(await turn('I said the dejounte marry', asked.pending)));
+});
+
+test("a name the phone got wrong is found in its other guesses, by ear, or offered to tap", async () => {
+  const murray = Object.values(currentLeague.teams)
+    .flatMap((team) => team.roster.map((player) => ({ player, team })))
+    .find(({ player }) => player.id === 'dejounte-murray');
+  if (!murray) return; // He has left the data: nothing to check against.
+  const home = murray.team;
+  const other = Object.values(currentLeague.teams).find((team) => team.id !== home.id)!;
+  const turn = (text: string, alternatives?: string[], pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, alternatives, pending, date: '2026-12-03' }, currentLeague, rules);
+  const moved = (t: TurnResult) =>
+    validated(t).proposal.transfers.some((x) => x.asset.kind === 'player' && x.asset.playerId === 'dejounte-murray' && x.to === other.id);
+
+  // The first guess is nonsense; a later one is the sentence. The reply says which was used.
+  const guessed = await turn(`${home.name} trade the fridge on Tuesday to the ${other.name}`, [
+    `${home.name} trade the fridge and Tuesday to the ${other.name}`,
+    `${home.name} trade Dejounte Murray to the ${other.name}`,
+  ]);
+  assert.ok(moved(guessed));
+  assert.match(guessed.reply, /^I heard ".*Dejounte Murray.*"\. /);
+  // A first guess that works is used as it is, and nothing is said about hearing.
+  const plain = await turn(`${home.name} trade Dejounte Murray to the ${other.name}`, ['something else entirely']);
+  assert.ok(moved(plain));
+  assert.doesNotMatch(plain.reply, /^I heard/);
+
+  // With his team named, a name that only sounds like his is taken to be him, and the reply says so.
+  const byEar = await turn(`${home.name} trade Dejante Murry to the ${other.name}`);
+  assert.ok(moved(byEar), byEar.reply);
+
+  // With no team to narrow it down, the closest players are offered, and tapping one settles it.
+  const offered = await turn(`trade Gentay Murry to the ${other.name}`);
+  if (offered.status === 'clarify' && offered.options) {
+    const choice = offered.options.find((option) => option.label === 'Dejounte Murray');
+    assert.ok(choice, `he is among: ${offered.options.map((option) => option.label).join(', ')}`);
+    assert.ok(moved(await turn(choice.say, undefined, offered.pending)));
+  } else {
+    // Or it was sure enough to take him outright.
+    assert.ok(moved(offered), offered.reply);
+  }
+
+  // An everyday word is not a player because it shares a few consonants with one.
+  const everyday = await turn(`${home.name} trade tomorrow to the ${other.name}`);
+  assert.equal(everyday.status, 'clarify', everyday.reply);
+
+  // Nonsense is not matched to anyone, on a team or off it.
+  const lost = await turn(`${home.name} trade Zzyzx Qwerty to the ${other.name}`);
+  assert.equal(lost.status, 'clarify');
+  assert.match(lost.reply, /couldn't find a player called "zzyzx qwerty"/i);
+  if (lost.status === 'clarify') assert.equal(lost.options, undefined);
+
+  // By ear, on his own team he stands well clear of everyone else.
+  const scores = home.roster.map((player) => ({ id: player.id, score: alikeByEar('gente mary', player.name) })).sort((a, b) => b.score - a.score);
+  assert.equal(scores[0].id, 'dejounte-murray');
+  assert.ok(scores[0].score - scores[1].score > 0.15);
 });

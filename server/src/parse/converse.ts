@@ -8,9 +8,9 @@ import type { League, TeamId, TradeProposal, ValidationResult } from '../types.t
 import type { Extractor } from './claude.ts';
 import { interpretTrade } from './interpret.ts';
 import type { PickedPicks } from './interpret.ts';
-import { resolvePlayer } from './players.ts';
+import { editDistance, resolvePlayer, soundCode } from './players.ts';
 import { speak } from './speak.ts';
-import { resolveTeam, teamNickname } from './teams.ts';
+import { normalize, resolveTeam, teamNickname } from './teams.ts';
 
 /** One direction of a trade, with names filled in for display. */
 export interface TradeLeg {
@@ -75,6 +75,11 @@ export interface TurnInput {
   currentProposal?: TradeProposal;
   /** The unanswered question from the previous turn, if there was one. */
   pending?: PendingQuestion;
+  /**
+   * The speech recognizer's other guesses at the same sentence, likeliest first.
+   * `text` is its first guess; a later one is used when it makes sense and the first doesn't.
+   */
+  alternatives?: string[];
   date?: string;
 }
 
@@ -264,7 +269,7 @@ export interface Escalation {
  * used only if it gets further. Anything it costs is spent only on turns the
  * first extractor could not finish.
  */
-export async function handleTurn(
+async function oneTurn(
   input: TurnInput,
   league: League,
   extract: Extractor,
@@ -419,4 +424,150 @@ export async function handleTurn(
     escalation.onResult?.('failed', e);
   }
   return settled;
+}
+
+// ---- When the phone heard it wrong ----
+//
+// A speech recognizer that doesn't know basketball writes "Gente Mary" for
+// Dejounte Murray. Three things keep that from being a dead end: its other
+// guesses at the sentence are tried, a name that matches nobody is matched by
+// sound against the players it could be, and when that leaves a doubt the
+// closest few are offered to tap, so the name never has to be said twice.
+
+/** How far a reading got: a checked trade, a question about a detail, an unmatched name, or nothing at all. */
+const progress = (result: TurnResult): number =>
+  result.status === 'validated' ? 3 : /^I didn't (?:follow|catch)/.test(result.reply) ? 0 : result.pending?.unknown ? 1 : 2;
+
+/** A name as it sounds: each word's sound code, run together. */
+const SUFFIXES = new Set(['jr', 'junior', 'sr', 'senior', 'ii', 'iii', 'iv', 'the']);
+const wordsOfName = (name: string) => normalize(name).split(' ').filter((word) => word && !SUFFIXES.has(word));
+const soundOf = (name: string) => wordsOfName(name).map(soundCode).join('');
+const closeness = (a: string, b: string) => (a && b ? 1 - editDistance(a, b) / Math.max(a.length, b.length) : 0);
+
+/** How alike two names are to the ear, 0 to 1: mostly their sounds, partly their letters. */
+export function alikeByEar(heard: string, name: string): number {
+  return 0.7 * closeness(soundOf(heard), soundOf(name)) + 0.3 * closeness(wordsOfName(heard).join(''), wordsOfName(name).join(''));
+}
+
+/** The teams a sentence names outright. Short abbreviations that are also words ("was", "den") don't count. */
+function teamsNamed(sentence: string): TeamId[] {
+  const words = normalize(sentence).split(' ').filter(Boolean);
+  const teams = new Set<TeamId>();
+  for (let i = 0; i < words.length; i++) {
+    for (let n = Math.min(3, words.length - i); n >= 1; n--) {
+      const chunk = words.slice(i, i + n).join(' ');
+      const id = n === 1 && chunk.length <= 3 ? undefined : resolveTeam(chunk);
+      if (id) {
+        teams.add(id);
+        break;
+      }
+    }
+  }
+  return [...teams];
+}
+
+/** How sure the ear has to be. On one team's roster a name stands out; across the league far less so. */
+const BY_EAR = {
+  team: { accept: 0.62, lead: 0.15, offer: 0.6 },
+  league: { accept: 0.86, lead: 0.12, offer: 0.7 },
+};
+
+/**
+ * For a question about a name that matched nobody: the player it sounds like.
+ * A clear winner is put into the sentence and the sentence read again; when
+ * there is doubt, the closest few are offered as answers to tap.
+ */
+async function byEar(result: TurnResult, input: TurnInput, league: League, extract: Extractor): Promise<TurnResult> {
+  if (result.status !== 'clarify' || !result.pending?.unknown) return result;
+  const { unknown, text } = result.pending;
+  // Words that matched nobody sometimes come with a real name stuck to them ("lego Andrew Wiggins").
+  // Then a second player is hiding in there, and matching the lot to one name would lose him.
+  const heardWords = wordsOfName(unknown);
+  const holdsAName = Object.values(league.teams).some((team) =>
+    team.roster.some((player) => {
+      const name = wordsOfName(player.name);
+      return name.length >= 2 && name.length < heardWords.length && heardWords.join(' ').includes(name.join(' '));
+    }),
+  );
+  if (holdsAName) return result;
+  // A player on a team the sentence names is judged gently: there are few he could be. Anyone else in
+  // the league has to sound much more like it, since a team named may only be where he is going.
+  const named = new Set(teamsNamed(text).filter((id) => league.teams[id]));
+  const candidates = Object.keys(league.teams)
+    .flatMap((id) =>
+      league.teams[id].roster.map((player) => ({
+        player,
+        teamId: id,
+        score: alikeByEar(unknown, player.name),
+        bar: named.has(id) ? BY_EAR.team : BY_EAR.league,
+      })),
+    )
+    .filter((c) => c.score >= c.bar.offer)
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = candidates;
+  if (!best) return result;
+  const bar = best.bar;
+
+  // Taken without asking only when it is the same number of words: nothing of the sentence is swallowed.
+  const sameShape = wordsOfName(best.player.name).length === heardWords.length;
+  if (sameShape && best.score >= bar.accept && best.score - (next?.score ?? 0) >= bar.lead) {
+    const corrected = text.replace(new RegExp(escapeRegExp(unknown), 'i'), best.player.name);
+    if (corrected !== text) {
+      const again = await oneTurn({ text: corrected, currentProposal: input.currentProposal, date: input.date }, league, extract);
+      // Only if it got further: a new muddle is no better than the old question.
+      if (progress(again) >= 2) return { ...again, reply: `I took "${unknown}" to be ${best.player.name}. ${again.reply}` };
+    }
+  }
+
+  const close = candidates.filter((c) => best.score - c.score <= 0.25).slice(0, 3);
+  return {
+    ...result,
+    reply: `I couldn't find a player called "${unknown}". Did you mean ${
+      close.length === 1 ? `${close[0].player.name}?` : 'one of these?'
+    }`,
+    options: close.map((c) => ({ label: c.player.name, say: c.player.name, detail: teamNickname(c.teamId) })),
+  };
+}
+
+/**
+ * One turn of the conversation: what was said, in every way the recognizer
+ * heard it, in; a checked trade and a spoken reply, or a question, out.
+ *
+ * Each guess is read with `extract`, which costs nothing, and the first that
+ * makes a trade is the answer. If none does, the reading that got furthest
+ * has its unmatched name matched by ear. Only then is the `escalation`, which
+ * costs, asked about the first guess; its answer is used if it gets further.
+ */
+export async function handleTurn(
+  input: TurnInput,
+  league: League,
+  extract: Extractor,
+  escalation?: Escalation,
+): Promise<TurnResult> {
+  const seen = new Set<string>();
+  const guesses = [input.text, ...(input.alternatives ?? [])].filter((text) => {
+    const key = typeof text === 'string' ? text.trim().toLowerCase() : '';
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  let best: { result: TurnResult; text: string; got: number } | undefined;
+  for (const text of guesses.slice(0, 5)) {
+    const result = await oneTurn({ ...input, text }, league, extract);
+    const got = progress(result);
+    if (!best || got > best.got) best = { result, text, got };
+    if (got === 3) break;
+  }
+  if (!best) return oneTurn(input, league, extract, escalation);
+  // Another guess than the one shown made the trade: say which, so the reply isn't a surprise.
+  const heardAs = (result: TurnResult): TurnResult =>
+    best!.text === input.text || result.status !== 'validated' ? result : { ...result, reply: `I heard "${best!.text}". ${result.reply}` };
+  if (best.got === 3) return heardAs(best.result);
+
+  const helped = await byEar(best.result, { ...input, text: best.text }, league, extract);
+  if (helped.status === 'validated' || !escalation) return heardAs(helped);
+
+  const second = await oneTurn(input, league, extract, escalation);
+  return progress(second) > progress(helped) ? second : helped;
 }

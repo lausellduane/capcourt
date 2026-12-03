@@ -23,6 +23,10 @@ import type { League, TradeProposal } from './types.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 
+/** The recognizer's other guesses at a sentence, as the app sent them: a few short strings at most. */
+const otherGuesses = (sent: unknown): string[] =>
+  Array.isArray(sent) ? sent.filter((guess): guess is string => typeof guess === 'string' && guess.length <= 400).slice(0, 5) : [];
+
 // The leaderboard's file. CAPCOURT_DATA_DIR moves it, for a host that keeps data somewhere of its own.
 // TRADEMIC_DATA_DIR, the variable's old name, is still read, so a server started with the old settings keeps its data.
 const board = openBoard(
@@ -167,7 +171,8 @@ const server = createServer(async (req, res) => {
     return send(res, 200, { teams: Object.fromEntries(ids.slice(0, 6).map((id) => [id, heldPicks(currentLeague.teams[id], currentLeague)])) });
   }
 
-  // One conversational turn. Body: { text, currentProposal?, pending?, date?, daily?, league? }.
+  // One conversational turn. Body: { text, alternatives?, currentProposal?, pending?, date?, daily?, league? }.
+  // `alternatives` are the speech recognizer's other guesses at the same sentence.
   // `text` is the transcript of what the user said; send the returned
   // `proposal` back as `currentProposal` on the next turn so edits build on it.
   // `daily` is the day of a daily challenge the player hasn't solved yet: a
@@ -181,6 +186,7 @@ const server = createServer(async (req, res) => {
         date?: string;
         daily?: string;
         league?: League;
+        alternatives?: unknown;
       };
       if (typeof body?.text !== 'string' || !body.text.trim()) {
         return send(res, 400, { error: 'Expected { text: "what the user said" }' });
@@ -192,6 +198,7 @@ const server = createServer(async (req, res) => {
           currentProposal: body.currentProposal,
           pending: body.pending,
           date: body.date,
+          alternatives: otherGuesses(body.alternatives),
         },
         body.league ?? currentLeague,
         rules,

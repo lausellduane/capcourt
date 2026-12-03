@@ -94,8 +94,14 @@ export async function vocabulary(): Promise<string[]> {
 
 /** Sends what the user said, along with the trade so far, and gets the verdict back. */
 // `daily` is the day of a daily challenge still unsolved: a try at it comes back without fixes.
-export const talk = (text: string, currentProposal?: TradeProposal, pending?: PendingQuestion, daily?: string) =>
-  post<TurnResult>('/api/trades/talk', { text, currentProposal, pending, daily });
+// `alternatives` are the speech recognizer's other guesses at the same sentence, tried when the first makes no trade.
+export const talk = (
+  text: string,
+  currentProposal?: TradeProposal,
+  pending?: PendingQuestion,
+  daily?: string,
+  alternatives?: string[],
+) => post<TurnResult>('/api/trades/talk', { text, currentProposal, pending, daily, alternatives });
 
 /** Validates an exact trade, e.g. one of the suggested fixes. */
 export const validate = (proposal: TradeProposal, daily?: string) =>

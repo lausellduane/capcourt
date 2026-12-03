@@ -23,8 +23,12 @@ const loadNames = () => {
 let owner: object | null = null;
 
 interface Options {
-  /** Called once with what was heard, when the speaker stops. */
-  onText: (text: string) => void;
+  /**
+   * Called once with what was heard, when the speaker stops. `others` are the
+   * recognizer's other guesses at the same words, likeliest first: a name it
+   * got wrong in its first guess is often right in a later one.
+   */
+  onText: (text: string, others: string[]) => void;
   /** Called with a sentence to show when listening can't start or fails. */
   onProblem: (message: string) => void;
 }
@@ -34,7 +38,7 @@ export function useMic({ onText, onProblem }: Options) {
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
   // What the recognizer has heard this time, and whether it was passed on yet.
-  const session = useRef({ transcript: '', sent: false });
+  const session = useRef<{ transcript: string; others: string[]; sent: boolean }>({ transcript: '', others: [], sent: false });
   const handlers = useRef({ onText, onProblem });
   handlers.current = { onText, onProblem };
   loadNames();
@@ -46,7 +50,7 @@ export function useMic({ onText, onProblem }: Options) {
     setHeard('');
     // That the mic was used, not what was heard.
     track('spoke');
-    handlers.current.onText(s.transcript);
+    handlers.current.onText(s.transcript, s.others);
   }, []);
 
   useSpeechRecognitionEvent('start', () => {
@@ -56,6 +60,10 @@ export function useMic({ onText, onProblem }: Options) {
     if (owner !== me) return;
     const transcript = event.results[0]?.transcript ?? '';
     session.current.transcript = transcript;
+    session.current.others = event.results
+      .slice(1)
+      .map((guess) => guess.transcript)
+      .filter((guess) => guess && guess !== transcript);
     setHeard(transcript);
     if (event.isFinal) sendHeard();
   });
@@ -82,7 +90,7 @@ export function useMic({ onText, onProblem }: Options) {
   });
 
   const start = useCallback(async () => {
-    session.current = { transcript: '', sent: false };
+    session.current = { transcript: '', others: [], sent: false };
     setHeard('');
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();

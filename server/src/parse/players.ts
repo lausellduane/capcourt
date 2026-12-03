@@ -111,15 +111,25 @@ export function resolvePlayer(spoken: string, league: League, fromTeam?: TeamId)
     (m) => {
       const parts = normalize(m.player.name).split(' ');
       const words = key.split(' ');
-      const alike = (a: string, b: string) => soundCode(a).length >= 3 && soundCode(a) === soundCode(b);
+      // Same kinds of consonant in the same order, and mostly the same letters: without the second
+      // test an everyday word passes for a name ("tomorrow" has DeMar's consonants).
+      const alike = (a: string, b: string) =>
+        soundCode(a).length >= 3 &&
+        soundCode(a) === soundCode(b) &&
+        1 - editDistance(a, b) / Math.max(a.length, b.length) >= 0.4;
       return words.length === 1
         ? parts.some((part) => alike(part, key))
         : words.length === parts.length && words.every((w, i) => w === parts[i] || alike(w, parts[i]));
     },
     // The whole name run together, for names the recognizer split oddly: "Luca Don Chick".
+    // The sound code keeps only kinds of consonant, so two quite different names can share one
+    // ("Gente Mary" and Cam Whitmore): the letters have to be mostly the same as well.
     (m) => {
       const code = soundCode(key);
-      return code.length >= 4 && code === soundCode(normalize(m.player.name));
+      const name = normalize(m.player.name);
+      if (code.length < 4 || code !== soundCode(name)) return false;
+      const [a, b] = [key.replace(/ /g, ''), name.replace(/ /g, '')];
+      return 1 - editDistance(a, b) / Math.max(a.length, b.length) >= 0.45;
     },
   ];
 

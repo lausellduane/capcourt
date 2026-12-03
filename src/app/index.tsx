@@ -119,14 +119,14 @@ export default function CapCourtScreen() {
   );
 
   const submit = useCallback(
-    async (text: string) => {
+    async (text: string, others: string[] = []) => {
       const said = text.trim();
       if (!said) return;
       stopSpeaking();
       setBusy(true);
       setChoices([]);
       try {
-        show(said, await talk(said, evaluationRef.current?.proposal, pending.current, openDaily()));
+        show(said, await talk(said, evaluationRef.current?.proposal, pending.current, openDaily(), others));
       } catch (e) {
         respond(said, e instanceof Error ? e.message : 'Something went wrong.', 'error');
       } finally {
@@ -231,7 +231,7 @@ export default function CapCourtScreen() {
   // ---- Speech recognition ----
 
   const mic = useMic({
-    onText: (text) => void submit(text),
+    onText: (text, others) => void submit(text, others),
     onProblem: (message) => respond('', message, 'error'),
   });
   const { listening, heard } = mic;
