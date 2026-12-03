@@ -18,6 +18,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8090", "--directory", "site"],
       "port": 8090
+    },
+    {
+      "name": "capcourt-play",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8091", "--directory", "dist-web"],
+      "port": 8091
     }
   ]
 }

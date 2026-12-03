@@ -21,3 +21,7 @@ keystore.properties
 *.jks
 *.keystore
 !android/app/debug.keystore
+
+# The web version built for hosting (npm run build:web): made fresh each time, and it has the
+# analytics key from .env.local baked into it.
+dist-web/

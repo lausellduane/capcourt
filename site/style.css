@@ -44,6 +44,17 @@ strong { font-weight: 650; }
 .card p:last-child, .card ul:last-child { margin-bottom: 0; }
 
 .hero { padding: 12px 0 6px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 4px 0 30px; }
+.button {
+  display: inline-block;
+  padding: 13px 22px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #111113;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:hover { filter: brightness(1.08); }
 .hero h1 { font-size: 44px; }
 
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
