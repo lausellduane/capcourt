@@ -108,9 +108,11 @@ export default function CapCourtScreen() {
       if (result.status === 'validated') {
         setEvaluation(result);
         // Only a trade the user proposed scores: not a tapped fix, nor a saved trade opened again.
-        if (reusable) recordTrade(result.proposal, result.result.valid);
+        // Nor does asking how a player could get to a team: that is a question, and the answer is on the screen.
+        const asking = Boolean(result.ways);
+        if (reusable && !asking) recordTrade(result.proposal, result.result.valid);
         // A trade spoken, typed or fixed with a tap is a try at the daily challenge; opening a saved one isn't.
-        if (daily && recordDailyTry(result.proposal, result.result.valid)) mark('milestone');
+        if (daily && !asking && recordDailyTry(result.proposal, result.result.valid)) mark('milestone');
         respond(you, result.reply, result.result.valid ? 'valid' : 'invalid', reusable);
       } else {
         respond(you, result.reply, 'question', reusable);
@@ -483,7 +485,13 @@ export default function CapCourtScreen() {
 
               {evaluation.suggestions.length > 0 && !dailyTry && (
                 <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: theme.accent }]}>TAP A FIX TO APPLY IT</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.accent }]}>
+                    {evaluation.ways
+                      ? evaluation.ways === 1
+                        ? 'ONE WAY TO MAKE IT WORK'
+                        : `${evaluation.ways} WAYS TO MAKE IT WORK`
+                      : 'TAP A FIX TO APPLY IT'}
+                  </Text>
                   {evaluation.suggestions.map((suggestion, i) => (
                     <PressScale
                       key={i}

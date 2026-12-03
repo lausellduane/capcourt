@@ -38,6 +38,8 @@ export interface Evaluation {
   trade: TradeLeg[];
   result: ValidationResult;
   suggestions: Suggestion[];
+  /** Set when the suggestions answer what was asked, the ways a team could take a player: how many there are. */
+  ways?: number;
   /** For a legal trade, the rule that let each team do its part. Missing from an older server. */
   why?: string[];
 }

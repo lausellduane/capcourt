@@ -2,7 +2,7 @@ import { canTake, completeDump, takers } from '../draft.ts';
 import { money } from '../engine/salary.ts';
 import { validateTrade } from '../engine/validate.ts';
 import { whyItWorks } from '../explain.ts';
-import { suggestFixes } from '../suggest.ts';
+import { returnPackages, suggestFixes } from '../suggest.ts';
 import type { Suggestion } from '../suggest.ts';
 import type { League, TeamId, TradeProposal, ValidationResult } from '../types.ts';
 import type { Extractor } from './claude.ts';
@@ -31,6 +31,11 @@ export interface Evaluation {
   suggestions: Suggestion[];
   /** For a legal trade, the rule that let each team do its part. Empty otherwise. */
   why: string[];
+  /**
+   * Set when the suggestions are not repairs but the answer to what was asked: the ways a
+   * team could take the players it was sent. How many there are in all, shown or not.
+   */
+  ways?: number;
 }
 
 export type TurnResult =
@@ -238,12 +243,58 @@ export function evaluate(proposal: TradeProposal, league: League, fixes = true):
 }
 
 /**
+ * A one-way trade the receiving team can't simply absorb, answered with every package it could
+ * send back. `asked` is the trade as said and `whole` the same with a token return, which is
+ * what gets shown as not working. Nothing comes back when the trade works as it is, when no
+ * player is moving, or when no package of the team's own makes it work. A sentence about dumping
+ * a contract is not put through this: there the point is that nothing comes back.
+ */
+function waysToTake(asked: TradeProposal, whole: TradeProposal, league: League): Evaluation | undefined {
+  const giver = asked.transfers[0]?.from;
+  const taker = asked.transfers[0]?.to;
+  const players = asked.transfers.flatMap((t) => {
+    const asset = t.asset;
+    if (asset.kind !== 'player') return [];
+    const player = league.teams[t.from]?.roster.find((p) => p.id === asset.playerId);
+    return player ? [player] : [];
+  });
+  if (!giver || !taker || players.length === 0) return undefined;
+  const result = validateTrade(whole, league);
+  if (result.valid) return undefined;
+  const { suggestions: packages, total } = returnPackages(asked, giver, taker, league);
+  if (total === 0) return undefined;
+
+  const others = elsewhere(whole, league);
+  const suggestions = [...packages, ...others];
+  const names = players.map((p) => `${p.name} (${money(p.salary)})`);
+  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const nick = teamNickname(taker);
+  const simplest = packages[0].description.replace(/^.*? sends back /, '').replace(/\.$/, '');
+  const count =
+    total === 1
+      ? `There is one way to make it work: sending back ${simplest}.`
+      : `I found ${total} ways to make it work. The simplest sends back ${simplest}.`;
+  const other = others.length > 0 ? ` Or another team could take ${players.length > 1 ? 'them' : 'him'} outright.` : '';
+  return {
+    status: 'validated',
+    reply: `The ${nick} can't take ${who} without sending salary back. ${count}${other} Tap one to use it.`,
+    proposal: whole,
+    trade: describeTrade(whole, league),
+    result,
+    suggestions,
+    why: [],
+    ways: total,
+  };
+}
+
+/**
  * The same verdict with the fixes taken out of what is shown and said, for a
  * try at the daily challenge: a fix there would be the answer.
  */
 export function withoutFixes(evaluation: Evaluation, league: League): Evaluation {
   if (evaluation.result.valid) return evaluation;
-  return { ...evaluation, suggestions: [], reply: speak(evaluation.result, [], league, true) };
+  const { ways: _ways, ...rest } = evaluation;
+  return { ...rest, suggestions: [], reply: speak(evaluation.result, [], league, true) };
 }
 
 /**
@@ -307,6 +358,11 @@ async function oneTurn(
       // One team sending and the other only receiving: the least the other can send back is filled in.
       const whole = completeDump(proposal, league);
       const said = [...notes, ...(whole.note ? [whole.note] : [])];
+      // "Trade LaVine to the Heat": players named one way and nothing back. When the other team
+      // can't simply take them, what was asked for is how it could, so every way is laid out.
+      const dumping = /\b(?:dumps?|dumping|unloads?|offloads?)\b/i.test(text);
+      const offered = whole.note && !dumping ? waysToTake(proposal, whole.proposal, league) : undefined;
+      if (offered) return notes.length > 0 ? { ...offered, reply: `${notes.join(' ')} ${offered.reply}` } : offered;
       const evaluation = evaluate(whole.proposal, league);
       return said.length > 0 ? { ...evaluation, reply: `${said.join(' ')} ${evaluation.reply}` } : evaluation;
     }

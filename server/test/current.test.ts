@@ -5,6 +5,7 @@ import { canTake, tradablePicks } from '../src/draft.ts';
 import { interpretTrade } from '../src/parse/interpret.ts';
 import { currentLeague } from '../src/data/current-2026-27.ts';
 import type { Extractor } from '../src/parse/claude.ts';
+import { returnPackages } from '../src/suggest.ts';
 import { alikeByEar, handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
@@ -1108,4 +1109,46 @@ test('a question between players who share a name can be answered with a tap', a
     const heard = validated(await turn(`trade Nicola Jovic to the ${away.name}`));
     assert.ok(heard.proposal.transfers.some((t) => t.asset.kind === 'player' && t.asset.playerId === 'nikola-jovic'));
   }
+});
+
+test('a player sent one way to a team that cannot absorb him is answered with every package that works', async () => {
+  const turn = (text: string) => handleTurn({ text, date: '2026-11-29' }, currentLeague, rules);
+  const date = '2026-11-29';
+  const free = (p: { noTradeClause?: boolean; twoWay?: boolean; tradableOn?: string }) =>
+    !p.noTradeClause && !p.twoWay && !(p.tradableOn && p.tradableOn > date);
+
+  // A well-paid player and a team that can take him only by sending players back.
+  let found: { player: { id: string; name: string }; from: string; to: string; total: number } | undefined;
+  const teams = Object.values(currentLeague.teams);
+  search: for (const team of teams) {
+    for (const player of team.roster.filter((p) => free(p) && p.salary > 20_000_000)) {
+      const asked = { date, transfers: [{ from: team.id, to: '', asset: { kind: 'player' as const, playerId: player.id } }] };
+      for (const other of teams) {
+        if (other.id === team.id) continue;
+        const proposal = { ...asked, transfers: [{ ...asked.transfers[0], to: other.id }] };
+        const { total } = returnPackages(proposal, team.id, other.id, currentLeague);
+        if (total > 1) {
+          found = { player, from: team.id, to: other.id, total };
+          break search;
+        }
+      }
+    }
+  }
+  assert.ok(found, 'some team has more than one way to take a well-paid player');
+
+  const answer = validated(await turn(`trade ${found.player.name} to the ${currentLeague.teams[found.to].name}`));
+  assert.equal(answer.result.valid, false);
+  assert.match(answer.reply, /can't take .+ without sending salary back\. I found \d+ ways/);
+  assert.equal(answer.ways, found.total);
+  const packages = answer.suggestions.filter((s) => /sends back/.test(s.description));
+  assert.ok(packages.length > 1);
+  for (const option of packages) {
+    assert.equal(validateTrade(option.proposal, currentLeague).valid, true);
+    // The player asked about still goes where he was sent, and only the other team's players come back.
+    assert.ok(option.proposal.transfers.some((t) => t.to === found!.to && t.asset.kind === 'player' && t.asset.playerId === found!.player.id));
+    assert.ok(option.proposal.transfers.every((t) => t.asset.kind === 'player'));
+  }
+  // No package shown is another with a passenger, and no two lead with the same player.
+  const leads = packages.map((s) => s.lines![0].split(' sends back ')[1].split(' (')[0]);
+  assert.equal(new Set(leads).size, leads.length);
 });
