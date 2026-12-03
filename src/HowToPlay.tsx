@@ -5,7 +5,7 @@
 import { AsyncStorage } from './storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, Briefcase, CircleDollarSign, Handshake, Swords, Target, UserSearch, CircleHelp, Flame, Gavel, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
+import { ArrowUpDown, Briefcase, CircleDollarSign, Handshake, Swords, Target, UserSearch, CircleHelp, Flame, Gavel, Wallet, EyeOff, Lightbulb, Lock, Mic, Skull, Star, Timer, Users, Wrench, Zap } from 'lucide-react-native';
 import { track } from './analytics';
 import { useTheme } from './favorite';
 import { PressScale } from './flair';
@@ -47,8 +47,8 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
     goal: 'A player is described one clue at a time. Name him in as few clues as you can.',
     rules: [
       { Icon: UserSearch, title: 'The clues', text: "The first says what kind of team he is on and where he ranks on its payroll; All-Star and Hall of Fame leave his conference out of it. Then come his pay, his division, his exact salary, his team and his initials. There are six." },
-      { Icon: Mic, title: 'Name him', text: 'Say or type his name. A wrong name shows the next clue. A name the app does not know, or one that fits several players, costs nothing.' },
-      { Icon: Star, title: 'Points', text: 'Six points for naming him on the first clue, one fewer for each clue after it. Giving up scores nothing and ends your streak.' },
+      { Icon: Mic, title: 'Name him', text: 'Say or type his name. A wrong name shows the next clue, and a wrong name on the last clue ends the round. A name the app does not know, or one that fits several players, costs nothing.' },
+      { Icon: Star, title: 'Points', text: 'Six points for naming him on the first clue, one fewer for each clue after it. Giving up, or missing on the last clue, scores nothing and ends your streak.' },
       { Icon: Flame, title: 'Levels', text: 'Rookie is only the best-paid stars. Each level up adds less well-paid players; Hall of Famer can be anyone on a standard contract.' },
     ],
   },
@@ -72,6 +72,17 @@ const RULES: Record<Game, { title: string; goal: string; rules: Rule[] }> = {
       { Icon: Lock, title: 'Off the table', text: 'Above Rookie the team will not trade its best-paid players: one on Pro, two on All Star, three on Hall of Famer. They carry a lock, and a trade with one in it is refused at no cost.' },
       { Icon: Briefcase, title: 'Stars', text: 'Three stars for doing it in as few trades as the game found possible. Run out of trades and the mission is lost.' },
       { Icon: Lightbulb, title: 'Hints and levels', text: 'A hint shows a trade that helps, and is counted. Higher levels start further over with fewer trades; Hall of Famer has no hints.' },
+    ],
+  },
+  room: {
+    title: 'Cap Room',
+    goal: 'You have some cap room and some open roster spots. Fill every spot, spending as much of the room as you can without going over.',
+    rules: [
+      { Icon: Wallet, title: 'Sign them', text: 'Tap the players you want, one for each open spot, then Sign them. You cannot sign fewer or more.' },
+      { Icon: EyeOff, title: 'Hidden pay', text: 'Nobody\'s salary is shown until you sign. Rookie gives a pay range for each player, Pro a rough price, and above that you get the name and team only.' },
+      { Icon: Star, title: 'Stars', text: 'Three stars for the set that uses the most room, two for coming within a tenth of it, one for anything else that fits.' },
+      { Icon: Flame, title: 'Going over', text: 'A set that costs more than the room is a bust: no stars, and your streak ends. One star ends it too.' },
+      { Icon: Users, title: 'Levels', text: 'Higher levels have more spots, more players to choose from and less room to spare.' },
     ],
   },
   higher: {

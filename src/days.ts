@@ -39,6 +39,9 @@ export interface DayTally {
   /** GM mode: missions done, and missions lost or given up. */
   gmWon: number;
   gmLost: number;
+  /** Cap Room: stars earned filling boards, and boards busted. */
+  roomStars: number;
+  roomBust: number;
 }
 
 export type Tallied = keyof DayTally;
@@ -55,6 +58,8 @@ export const NO_GAMES: DayTally = {
   challengeSolo: 0,
   gmWon: 0,
   gmLost: 0,
+  roomStars: 0,
+  roomBust: 0,
 };
 
 let days: Record<string, DayTally> = {};

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, Briefcase, Gavel, Swords, UserSearch, Wrench, Zap } from 'lucide-react-native';
+import { ArrowUpDown, Briefcase, Gavel, Swords, UserSearch, Wallet, Wrench, Zap } from 'lucide-react-native';
 import { CareerBar } from './CareerBar';
 import { useTheme } from './favorite';
 import { setSetting, useSettings } from './settings';
@@ -14,6 +14,7 @@ export const GAMES: { id: Settings['game']; name: string; short: string; Icon: t
   { id: 'fix', name: 'Fix the trade', short: 'Fix', Icon: Wrench },
   { id: 'who', name: 'Who is it?', short: 'Who is it?', Icon: UserSearch },
   { id: 'higher', name: 'Higher or lower', short: 'Hi-Lo', Icon: ArrowUpDown },
+  { id: 'room', name: 'Cap Room', short: 'Cap Room', Icon: Wallet },
   { id: 'gm', name: 'GM mode', short: 'GM mode', Icon: Briefcase },
   { id: 'challenge', name: 'Challenge a friend', short: 'Challenge', Icon: Swords },
 ];

@@ -6,6 +6,7 @@ import { Pop } from './flair';
 import type { LevelId } from '../server/src/levels';
 import { useFixScore } from './fix';
 import { useGmScore } from './gm';
+import { useRoomScore } from './room';
 import { useWhoScore } from './who';
 import { useHigherScore } from './higher';
 import { useQuizScore } from './quiz';
@@ -147,6 +148,21 @@ export function WhoScoreboard({ level }: { level: LevelId }) {
       bad={score.wrong}
       goodWord="named"
       spoken={`Streak ${score.streak} named in a row. Best ${score.best}. ${score.right} named and ${score.wrong} given up so far. ${score.points} points.`}
+    />
+  );
+}
+
+/** The score in Cap Room: good boards in a row, and the totals. */
+export function RoomScoreboard({ level }: { level: LevelId }) {
+  const score = useRoomScore(level);
+  return (
+    <ScoreStrip
+      streak={score.streak}
+      best={score.best}
+      good={score.good}
+      bad={score.bad}
+      goodWord="good"
+      spoken={`Streak ${score.streak} good boards in a row. Best ${score.best}. ${score.good} good and ${score.bad} poor or busted so far. ${score.stars} stars.`}
     />
   );
 }

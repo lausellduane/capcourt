@@ -3,6 +3,7 @@ import type { BoardView } from '../server/src/boardTypes';
 import type { FixPuzzle } from '../server/src/fixPuzzle';
 import type { GmMission, GmProgress, GmState, WhoGuess, WhoPuzzle } from '../server/src/gamePuzzles';
 import type { HigherPlayer } from '../server/src/higher';
+import type { RoomBoard } from '../server/src/room';
 import type { HeldPick, TeamId, TradeProposal, ValidationResult } from '../server/src/types';
 
 export type { HeldPick, HigherPlayer, TradeProposal, ValidationResult };
@@ -123,6 +124,9 @@ export const quiz = (level: string) => post<Evaluation & { hints?: string[] }>(`
 /** A trade that isn't legal, for the fixing game, with what a fix has to keep. */
 export type FixQuestion = Evaluation & { puzzle: FixPuzzle };
 export const fixPuzzle = (level: string) => post<FixQuestion>(`/api/fix?level=${level}`);
+
+/** A board for the Cap Room game. */
+export const roomBoard = (level: string) => post<RoomBoard>(`/api/room?level=${level}`);
 
 /** A run of players for the higher-or-lower game; `after` is the salary of the man it carries on from. */
 export const higherDeck = async (level: string, after?: number) =>

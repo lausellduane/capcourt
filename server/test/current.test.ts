@@ -5,6 +5,7 @@ import { canTake, tradablePicks } from '../src/draft.ts';
 import { interpretTrade } from '../src/parse/interpret.ts';
 import { currentLeague } from '../src/data/current-2026-27.ts';
 import type { Extractor } from '../src/parse/claude.ts';
+import { bestFit, roomBoard } from '../src/room.ts';
 import { returnPackages } from '../src/suggest.ts';
 import { alikeByEar, handleTurn } from '../src/parse/converse.ts';
 import type { TurnResult } from '../src/parse/converse.ts';
@@ -1151,4 +1152,24 @@ test('a player sent one way to a team that cannot absorb him is answered with ev
   // No package shown is another with a passenger, and no two lead with the same player.
   const leads = packages.map((s) => s.lines![0].split(' sends back ')[1].split(' (')[0]);
   assert.equal(new Set(leads).size, leads.length);
+});
+
+test('a Cap Room board has a best set that fits, and nothing that fits costs more', () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648), seed / 2147483648);
+  for (const level of ['rookie', 'pro', 'allstar', 'hof'] as const) {
+    for (let round = 0; round < 25; round++) {
+      const board = roomBoard(currentLeague, random, level);
+      assert.equal(board.best.length, board.spots);
+      assert.equal(new Set(board.players.map((p) => p.salary)).size, board.players.length, 'no two are paid the same');
+      const cost = (ids: string[]) => ids.reduce((sum, id) => sum + board.players.find((p) => p.id === id)!.salary, 0);
+      assert.equal(cost(board.best), board.bestTotal);
+      assert.ok(board.bestTotal <= board.room);
+      assert.ok(board.bestTotal >= board.room * 0.9, 'the best set uses most of the room');
+      assert.deepEqual(bestFit(board.players, board.spots, board.room)!.ids, board.best);
+      // Some sets go over, or there would be nothing to get wrong.
+      const sorted = [...board.players].sort((a, b) => b.salary - a.salary);
+      assert.ok(cost(sorted.slice(0, board.spots).map((p) => p.id)) > board.room);
+    }
+  }
 });

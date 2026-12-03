@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowUpDown, Briefcase, ChevronLeft, Swords, UserSearch, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wrench, X, Zap } from 'lucide-react-native';
+import { ArrowUpDown, Briefcase, ChevronLeft, Swords, UserSearch, ChevronRight, Flame, Gavel, Mic, Star, Trophy, Wallet, Wrench, X, Zap } from 'lucide-react-native';
 import { starsFor, today, useDaily } from './daily';
 import type { DayRecord } from './daily';
 import { playedAny, useDays } from './days';
@@ -111,6 +111,11 @@ export function DailyCalendar({ visible, onClose }: { visible: boolean; onClose:
           Icon: Briefcase,
           name: 'GM mode',
           text: `${count(games.gmWon ?? 0, 'done')}, ${count(games.gmLost ?? 0, 'lost')}`,
+        },
+        (games.roomStars ?? 0) + (games.roomBust ?? 0) > 0 && {
+          Icon: Wallet,
+          name: 'Cap Room',
+          text: `${count(games.roomStars ?? 0, 'star', 'stars')}, ${count(games.roomBust ?? 0, 'bust', 'busts')}`,
         },
         (games.higherRight ?? 0) + (games.higherWrong ?? 0) > 0 && {
           Icon: ArrowUpDown,

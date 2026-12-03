@@ -49,6 +49,8 @@ export const XP: Record<Tallied, number> = {
   challengeSolo: 10,
   gmWon: 40,
   gmLost: 0,
+  roomStars: 6,
+  roomBust: 0,
 };
 
 /** The harder the level, the more a result on it pays. */

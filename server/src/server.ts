@@ -17,6 +17,7 @@ import { levelOf } from './levels.ts';
 import { dailyAllowance, numberFrom } from './limits.ts';
 import { createRuleExtractor } from './parse/rules.ts';
 import { blitzTrades, challengeDate, quizHints, quizTrade } from './quiz.ts';
+import { roomBoard } from './room.ts';
 import { whoGuess, whoPuzzle } from './who.ts';
 import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
@@ -389,6 +390,12 @@ const server = createServer(async (req, res) => {
     return send(res, 200, {
       players: higherDeck(currentLeague, 40, Math.random, askedLevel(), after > 0 ? after : undefined),
     });
+  }
+
+  // A board for the Cap Room game: cap room, open spots, and players to fill them with.
+  // /api/room?level=... sets how many spots and players there are and how tight the room is.
+  if (req.method === 'GET' && path === '/api/room') {
+    return send(res, 200, roomBoard(currentLeague, Math.random, askedLevel()));
   }
 
   // A made-up trade that isn't legal, for the fixing game, with what a fix has to keep.

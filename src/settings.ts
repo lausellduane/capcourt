@@ -29,8 +29,9 @@ export interface Settings {
   whoLevel: LevelId;
   challengeLevel: LevelId;
   gmLevel: LevelId;
+  roomLevel: LevelId;
   /** Which game the Play tab opens on. */
-  game: 'guess' | 'fix' | 'higher' | 'blitz' | 'who' | 'challenge' | 'gm';
+  game: 'guess' | 'fix' | 'higher' | 'blitz' | 'who' | 'challenge' | 'gm' | 'room';
   /** The app's colours and the orb's, each one of those a career unlocks; 'auto' follows the favourite team. */
   look: string;
   orb: string;
@@ -47,6 +48,7 @@ const DEFAULTS: Settings = {
   whoLevel: DEFAULT_LEVEL,
   challengeLevel: DEFAULT_LEVEL,
   gmLevel: DEFAULT_LEVEL,
+  roomLevel: DEFAULT_LEVEL,
   game: 'guess',
   look: 'auto',
   orb: 'auto',

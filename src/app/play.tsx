@@ -21,6 +21,7 @@ import { FixGame } from '../FixGame';
 import { GameSwitch } from '../GameSwitch';
 import { GmGame } from '../GmGame';
 import { HigherGame } from '../HigherGame';
+import { RoomGame } from '../RoomGame';
 import { WhoGame } from '../WhoGame';
 import { HowToPlay } from '../HowToPlay';
 import { mark } from '../feedback';
@@ -102,6 +103,8 @@ export default function PlayScreen() {
       return <HigherGame />;
     case 'gm':
       return <GmGame />;
+    case 'room':
+      return <RoomGame />;
     default:
       return <GuessGame />;
   }
