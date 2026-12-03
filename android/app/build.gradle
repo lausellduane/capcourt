@@ -81,6 +81,22 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// The key that signs builds for the Play Store. Its whereabouts and passwords are read from
+// android/keystore.properties, which is never committed (see keystore.properties.example).
+// It is used only when a build asks for it with -PstoreBuild. Every other release build is signed
+// with the debug key, so builds for a phone on the desk keep installing over one another; the
+// store refuses those.
+def uploadKeyFile = rootProject.file('keystore.properties')
+def uploadKey = new Properties()
+if (uploadKeyFile.exists()) {
+    uploadKeyFile.withInputStream { uploadKey.load(it) }
+}
+def hasUploadKey = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].every { uploadKey.getProperty(it) }
+def storeBuild = project.hasProperty('storeBuild')
+if (storeBuild && !hasUploadKey) {
+    throw new GradleException('A store build needs android/keystore.properties: see keystore.properties.example.')
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -104,15 +120,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasUploadKey) {
+            release {
+                storeFile file(uploadKey.getProperty('storeFile'))
+                storePassword uploadKey.getProperty('storePassword')
+                keyAlias uploadKey.getProperty('keyAlias')
+                keyPassword uploadKey.getProperty('keyPassword')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig storeBuild ? signingConfigs.release : signingConfigs.debug
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
