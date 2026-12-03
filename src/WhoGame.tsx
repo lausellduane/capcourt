@@ -58,7 +58,7 @@ export function WhoGame() {
   const [puzzle, setPuzzle] = useState<WhoPuzzle | null>(null);
   // How many of his clues are showing.
   const [shown, setShown] = useState(1);
-  const [outcome, setOutcome] = useState<'named' | 'gaveUp' | null>(null);
+  const [outcome, setOutcome] = useState<'named' | 'gaveUp' | 'missed' | null>(null);
   const [earned, setEarned] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
   const [error, setError] = useState('');
@@ -125,8 +125,23 @@ export function WhoGame() {
       } else if (answer.result === 'wrong') {
         setMisses((n) => n + 1);
         mark('wrong');
-        const more = reveal(`Not ${answer.heard}.`);
-        setNote({ text: more ? `Not ${answer.heard}. Here is another clue.` : `Not ${answer.heard}. That was the last clue.`, tone: 'wrong' });
+        if (shown >= puzzle.clues.length) {
+          // A wrong name with every clue showing ends the round: there is nothing left to go on,
+          // and guessing until one lands would not be naming him.
+          recordGivenUp(level);
+          setOutcome('missed');
+          setNote(null);
+          if (!muted) void say(`Not ${answer.heard}. It was ${puzzle.answer.name}.`);
+        } else {
+          const last = shown + 1 >= puzzle.clues.length;
+          reveal(`Not ${answer.heard}.`);
+          setNote({
+            text: last
+              ? `Not ${answer.heard}. Here is the last clue: one more guess.`
+              : `Not ${answer.heard}. Here is another clue.`,
+            tone: 'wrong',
+          });
+        }
       } else {
         setNote({ text: answer.say, tone: 'unclear' });
         if (!muted) void say(answer.say);
@@ -252,7 +267,9 @@ export function WhoGame() {
                         <Text style={styles.body}>
                           {outcome === 'named'
                             ? `Named on clue ${shown}: ${earned} ${earned === 1 ? 'point' : 'points'}.`
-                            : 'No points this time.'}
+                            : outcome === 'missed'
+                              ? 'Out of clues and out of guesses. No points this time.'
+                              : 'No points this time.'}
                         </Text>
                         {milestone && (
                           <View style={styles.milestone}>
