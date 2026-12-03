@@ -24,10 +24,19 @@ type Asset =
   | { kind: 'pick'; year: number | null; round: number | null; original: TeamId | null }
   | { kind: 'cash'; amount: number | null };
 
+/** The question "did you mean A or B?", with the words it is about and the players it could be. */
+function whichOf(said: string, names: string[]): Unclear {
+  const question = new Unclear(`Did you mean ${names.join(' or ')}?`);
+  question.among = { said, choices: names };
+  return question;
+}
+
 /** Thrown with the question to put to the user. */
 class Unclear extends Error {
   /** The name that could not be matched, when that is the problem. */
   unknown?: string;
+  /** When the question is which of several players was meant: what was said, and who it could be. */
+  among?: { said: string; choices: string[] };
   constructor(message: string, unknown?: string) {
     super(message);
     this.unknown = unknown;
@@ -280,7 +289,7 @@ export function createRuleExtractor(): Extractor {
       };
     } catch (e) {
       if (e instanceof Unclear) {
-        return { transfers: [], clarification: e.message, unknownPlayer: e.unknown };
+        return { transfers: [], clarification: e.message, unknownPlayer: e.unknown, ...(e.among ? { among: e.among } : {}) };
       }
       throw e;
     }
@@ -398,15 +407,21 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
       throw new Unclear(`I couldn't find a player called "${name}". Who did you mean?`, name);
     }
     if (found.status === 'ambiguous') {
-      throw new Unclear(`Did you mean ${found.candidates.map((c) => c.player.name).join(' or ')}?`);
+      throw whichOf(name, found.candidates.map((c) => c.player.name));
     }
     // Heard, not spelled: if it is as close to another player's name, it could be either. "Jaylen Williams"
     // with Jalen and Jaylin on one team is a question, not a guess.
     const spelled = exact(said).some((m) => m.player.id === found.match.player.id);
     if (!spelled && said.length >= 2) {
-      const alike = onTeam(heardAs(said));
+      let alike = onTeam(heardAs(said));
+      // Of names that sound as close, the one with more of its words said exactly is the one meant:
+      // "Nicola Jovic" is Nikola Jovic, not Nikola Jokic.
+      const exactWords = (m: Known) => said.filter((word, i) => word === m.words[i]).length;
+      const most = Math.max(0, ...alike.map(exactWords));
+      if (alike.filter((m) => exactWords(m) === most).length === 1) alike = alike.filter((m) => exactWords(m) === most);
+      if (alike.length === 1) return { teamId: alike[0].teamId, player: alike[0].player };
       if (alike.length > 1 && alike.some((m) => m.player.id === found.match.player.id)) {
-        throw new Unclear(`Did you mean ${alike.map((m) => m.player.name).join(' or ')}?`);
+        throw whichOf(name, alike.map((m) => m.player.name));
       }
     }
     return found.match;
@@ -670,7 +685,7 @@ function extract(text: string, current: TradeProposal | undefined, league: Leagu
     const settle = (name: string): { id: string; team: TeamId } => {
       const said = wordsOf(name);
       const unknown = () => new Unclear(`I couldn't find a player called "${name}". Who did you mean?`, name);
-      const which = (among: Known[]) => new Unclear(`Did you mean ${among.map((c) => c.player.name).join(' or ')}?`);
+      const which = (among: Known[]) => whichOf(name, among.map((c) => c.player.name));
       const chosen = (m: Known) => ({ id: m.player.id, team: m.teamId });
 
       for (const candidates of [exact(said), shortened(said)]) {

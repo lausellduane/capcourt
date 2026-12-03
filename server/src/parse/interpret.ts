@@ -51,6 +51,8 @@ export type SpokenTrade = Omit<Extracted, 'consents' | 'waivedTradeBonuses'> & {
   waivedTradeBonuses?: string[] | null;
   /** Things to tell the user about how the sentence was read. */
   notes?: string[];
+  /** When the clarification asks which of several players was meant: the words said, and who it could be. */
+  among?: { said: string; choices: string[] };
 };
 
 /** A pick the user chose when asked which one, by the team trading it and its round: "LAL:1". */
@@ -64,6 +66,8 @@ export interface Interpretation {
   unknownPlayer?: string;
   /** A question is "which year is that pick?". */
   missingPickYear?: boolean;
+  /** A question is which of several players was meant: the words said, and their names. */
+  among?: { said: string; choices: string[] };
   /** The pick that question is about, and the picks the answer can be. */
   pickQuestion?: { team: TeamId; round: 1 | 2; options: DraftPick[]; count: number };
   /** Things to tell the user about how the trade was read: a pick filled in, a count cut short. */
@@ -80,6 +84,7 @@ export function interpretTrade(
   let unknownPlayer = spoken.unknownPlayer;
   let missingPickYear = false;
   let pickQuestion: Interpretation['pickQuestion'];
+  let among = spoken.among;
   const notes = [...(spoken.notes ?? [])];
   /** Picks said without a year, to be settled once the rest of the trade is known. */
   const open: { from: TeamId; to: TeamId; round: 1 | 2 }[] = [];
@@ -116,6 +121,7 @@ export function interpretTrade(
         ask(`I couldn't find a player called "${name}". Who did you mean?`);
       } else if (found.status === 'ambiguous') {
         const names = found.candidates.map((c) => c.player.name).join(' or ');
+        among ??= { said: name, choices: found.candidates.map((c) => c.player.name) };
         ask(`Did you mean ${names}?`);
       } else if (found.match.teamId !== from) {
         ask(
@@ -266,6 +272,7 @@ export function interpretTrade(
     unknownPlayer,
     ...(missingPickYear ? { missingPickYear } : {}),
     ...(pickQuestion ? { pickQuestion } : {}),
+    ...(among && !unknownPlayer ? { among } : {}),
     notes,
   };
 }

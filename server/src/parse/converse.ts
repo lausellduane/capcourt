@@ -60,6 +60,8 @@ export interface PendingQuestion {
   text: string;
   /** The name in it that matched nobody; empty when the question is about a pick's year. */
   unknown: string;
+  /** When those words fit several players and the question is which: their names. */
+  among?: string[];
   /** The question was which year a pick is. */
   pickYear?: boolean;
   /** Whose pick that question is about, and which round. */
@@ -194,6 +196,12 @@ function whoCanTake(name: string, league: League, current: TradeProposal | undef
   };
 }
 
+/** A player as an answer to tap, with his team under his name. */
+function playerChoice(name: string, league: League): Choice {
+  const team = Object.values(league.teams).find((t) => t.roster.some((p) => p.name === name));
+  return { label: name, say: name, ...(team ? { detail: teamNickname(team.id) } : {}) };
+}
+
 /** The picks named in an answer to "which first?": "2029", "the 2031 Nuggets one", "2029 and 2031". */
 function pickAnswers(text: string): { year: number; originalTeam?: TeamId }[] {
   const out: { year: number; originalTeam?: TeamId }[] = [];
@@ -281,7 +289,7 @@ async function oneTurn(
   let chosenPicks: PickedPicks | undefined;
   const attemptWith = (extractor: Extractor) => async (text: string, picked?: PickedPicks): Promise<TurnResult> => {
     const spoken = await extractor(text, input.currentProposal, league);
-    const { proposal, questions, unknownPlayer, missingPickYear, pickQuestion, notes } = interpretTrade(
+    const { proposal, questions, unknownPlayer, missingPickYear, pickQuestion, among, notes } = interpretTrade(
       spoken,
       league,
       input.date,
@@ -308,6 +316,8 @@ async function oneTurn(
       proposal: input.currentProposal,
       pending: unknownPlayer
         ? { text, unknown: unknownPlayer }
+        : among
+          ? { text, unknown: among.said, among: among.choices }
         : missingPickYear
           ? {
               text,
@@ -317,6 +327,8 @@ async function oneTurn(
               ...(picked ? { picked } : {}),
             }
           : undefined,
+      // The players it could be, to tap: saying a name twice into the same microphone is no way to settle it.
+      ...(among && !unknownPlayer ? { options: among.choices.map((name) => playerChoice(name, league)) } : {}),
       // The picks the answer can be, to tap.
       ...(pickQuestion && !unknownPlayer
         ? {
@@ -436,10 +448,18 @@ async function oneTurn(
 
 /** How far a reading got: a checked trade, a question about a detail, an unmatched name, or nothing at all. */
 const progress = (result: TurnResult): number =>
-  result.status === 'validated' ? 3 : /^I didn't (?:follow|catch)/.test(result.reply) ? 0 : result.pending?.unknown ? 1 : 2;
+  result.status === 'validated'
+    ? 3
+    : /^I didn't (?:follow|catch)/.test(result.reply)
+      ? 0
+      : result.pending?.among
+        ? 1.5
+        : result.pending?.unknown
+          ? 1
+          : 2;
 
 /** A name as it sounds: each word's sound code, run together. */
-const SUFFIXES = new Set(['jr', 'junior', 'sr', 'senior', 'ii', 'iii', 'iv', 'the']);
+const SUFFIXES = new Set(['jr', 'junior', 'sr', 'senior', 'ii', 'iii', 'iv']);
 const wordsOfName = (name: string) => normalize(name).split(' ').filter((word) => word && !SUFFIXES.has(word));
 const soundOf = (name: string) => wordsOfName(name).map(soundCode).join('');
 const closeness = (a: string, b: string) => (a && b ? 1 - editDistance(a, b) / Math.max(a.length, b.length) : 0);
@@ -479,7 +499,24 @@ const BY_EAR = {
  */
 async function byEar(result: TurnResult, input: TurnInput, league: League, extract: Extractor): Promise<TurnResult> {
   if (result.status !== 'clarify' || !result.pending?.unknown) return result;
-  const { unknown, text } = result.pending;
+  const { unknown, text, among } = result.pending;
+  // A phone often writes the start of a name as a little word of its own: "the hunter Murray" for
+  // Dejounte Murray. So the name is also heard with the word before it joined on.
+  const before = text.match(new RegExp(`\\b(the|de|da|d|a)\\s+${escapeRegExp(unknown)}`, 'i'))?.[1];
+  const hear = (name: string) => Math.max(alikeByEar(unknown, name), before ? alikeByEar(`${before}${unknown}`, name) : 0);
+
+  // The question is which of a few players who share the name: the one it sounds most like, if one stands out.
+  if (among) {
+    const ranked = among.map((name) => ({ name, score: hear(name) })).sort((a, b) => b.score - a.score);
+    if (ranked.length > 1 && ranked[0].score >= 0.5 && ranked[0].score - ranked[1].score >= 0.12) {
+      const corrected = text.replace(new RegExp(escapeRegExp(unknown), 'i'), ranked[0].name);
+      const again = await oneTurn({ text: corrected, currentProposal: input.currentProposal, date: input.date }, league, extract);
+      if (progress(again) >= 2) return { ...again, reply: `I took "${unknown}" to be ${ranked[0].name}. ${again.reply}` };
+    }
+    // No clear winner: the names stay on offer, the likeliest first.
+    return { ...result, options: ranked.map(({ name }) => playerChoice(name, league)) };
+  }
+
   // Words that matched nobody sometimes come with a real name stuck to them ("lego Andrew Wiggins").
   // Then a second player is hiding in there, and matching the lot to one name would lose him.
   const heardWords = wordsOfName(unknown);
@@ -493,13 +530,19 @@ async function byEar(result: TurnResult, input: TurnInput, league: League, extra
   // A player on a team the sentence names is judged gently: there are few he could be. Anyone else in
   // the league has to sound much more like it, since a team named may only be where he is going.
   const named = new Set(teamsNamed(text).filter((id) => league.teams[id]));
+  // A word of the phrase that is, exactly, part of a player's name narrows it as a team does:
+  // "hunter Murray" is one of the few Murrays, whatever the first word was meant to be.
+  const shares = (name: string) => {
+    const words = wordsOfName(name);
+    return heardWords.some((word) => word.length >= 4 && words.includes(word));
+  };
   const candidates = Object.keys(league.teams)
     .flatMap((id) =>
       league.teams[id].roster.map((player) => ({
         player,
         teamId: id,
-        score: alikeByEar(unknown, player.name),
-        bar: named.has(id) ? BY_EAR.team : BY_EAR.league,
+        score: hear(player.name),
+        bar: named.has(id) || shares(player.name) ? BY_EAR.team : BY_EAR.league,
       })),
     )
     .filter((c) => c.score >= c.bar.offer)

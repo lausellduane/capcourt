@@ -1075,3 +1075,37 @@ test("a name the phone got wrong is found in its other guesses, by ear, or offer
   assert.equal(scores[0].id, 'dejounte-murray');
   assert.ok(scores[0].score - scores[1].score > 0.15);
 });
+
+test('a question between players who share a name can be answered with a tap', async () => {
+  const turn = (text: string, pending?: Extract<TurnResult, { status: 'clarify' }>['pending']) =>
+    handleTurn({ text, pending, date: '2026-12-03' }, currentLeague, rules);
+  const everyone = Object.values(currentLeague.teams).flatMap((team) => team.roster.map((player) => ({ player, team })));
+  const murrays = everyone.filter(({ player }) => /Murray/.test(player.name));
+  const dejounte = murrays.find(({ player }) => player.id === 'dejounte-murray');
+  if (!dejounte || murrays.length < 2) return; // The data no longer has this case.
+  const other = Object.values(currentLeague.teams).find((team) => !murrays.some((m) => m.team.id === team.id))!;
+
+  // A last name several players share is a question, and each of them is an answer to tap.
+  const asked = await turn(`trade Murray to the ${other.name}`);
+  assert.equal(asked.status, 'clarify');
+  if (asked.status !== 'clarify') return;
+  assert.match(asked.reply, /^Did you mean /);
+  assert.deepEqual([...(asked.options ?? []).map((option) => option.label)].sort(), murrays.map(({ player }) => player.name).sort());
+  const choice = asked.options!.find((option) => option.label === 'Dejounte Murray')!;
+  const settled = validated(await turn(choice.say, asked.pending));
+  assert.ok(settled.proposal.transfers.some((t) => t.asset.kind === 'player' && t.asset.playerId === 'dejounte-murray' && t.to === other.id));
+
+  // What a phone wrote for him, with the start of his name as a word of its own: he is offered, first.
+  const garbled = await turn(`trade the hunter Murray to the ${other.name}`);
+  if (garbled.status === 'clarify') assert.equal(garbled.options?.[0]?.label, 'Dejounte Murray', garbled.reply);
+  else assert.ok(garbled.proposal.transfers.some((t) => t.asset.kind === 'player' && t.asset.playerId === 'dejounte-murray'));
+
+  // Of two names that sound alike, the one whose words were said exactly is the one meant.
+  const jovic = everyone.find(({ player }) => player.id === 'nikola-jovic');
+  const jokic = everyone.find(({ player }) => player.id === 'nikola-jokic');
+  if (jovic && jokic) {
+    const away = Object.values(currentLeague.teams).find((team) => team.id !== jovic.team.id && team.id !== jokic.team.id)!;
+    const heard = validated(await turn(`trade Nicola Jovic to the ${away.name}`));
+    assert.ok(heard.proposal.transfers.some((t) => t.asset.kind === 'player' && t.asset.playerId === 'nikola-jovic'));
+  }
+});
