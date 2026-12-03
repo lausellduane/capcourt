@@ -8,6 +8,8 @@ import type { LevelId } from '../server/src/levels';
 export interface Settings {
   /** Show each team's cap picture on saved trades. */
   capOnSaved: boolean;
+  /** Put the cap picture on the card when a saved trade is shared. */
+  capOnShare: boolean;
   /** The voice replies are spoken in. */
   voice: 'female' | 'male' | 'robot';
   /** The id of one of the voices of that kind, or null for the first. */
@@ -36,7 +38,7 @@ export interface Settings {
 
 const STORAGE_KEY = 'capcourt.settings.v1';
 const DEFAULTS: Settings = {
-  capOnSaved: true, voice: 'female', voiceId: null, tone: 'natural', muted: false, analytics: true, level: DEFAULT_LEVEL,
+  capOnSaved: true, capOnShare: false, voice: 'female', voiceId: null, tone: 'natural', muted: false, analytics: true, level: DEFAULT_LEVEL,
   blitzLevel: DEFAULT_LEVEL,
   fixLevel: DEFAULT_LEVEL,
   higherLevel: DEFAULT_LEVEL,

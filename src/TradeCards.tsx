@@ -237,6 +237,8 @@ function TradeCard({ trade, index, width, page, pageHeight, scrollX, theme, show
 
 interface ShareCardProps {
   trade: SavedTrade;
+  /** Add the cap picture under the trade, when the trade has one. */
+  withCap?: boolean;
   /** Called with the card's height once it is laid out, for sizing a preview. */
   onHeight?: (height: number) => void;
 }
@@ -245,7 +247,7 @@ interface ShareCardProps {
  * The card as it is shared as an image: the same face at its natural height,
  * with the app's name where the buttons would be. Pass a ref to capture it.
  */
-export const ShareCard = React.forwardRef<View, ShareCardProps>(function ShareCard({ trade, onHeight }, ref) {
+export const ShareCard = React.forwardRef<View, ShareCardProps>(function ShareCard({ trade, withCap, onHeight }, ref) {
   return (
     // Not collapsable, so there is a real native view to take the picture of.
     <View
@@ -255,6 +257,9 @@ export const ShareCard = React.forwardRef<View, ShareCardProps>(function ShareCa
       onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
     >
       <TradeArt trade={trade} width={SHARE_CARD_WIDTH} />
+      {withCap && trade.cap && (
+        <CapPicture result={trade.cap} trade={trade.trade} title="CAP PICTURE WHEN SAVED" style={styles.cap} />
+      )}
       <View style={styles.footer}>
         <Verdict trade={trade} long />
         {/* The mark and the name, so a card passed around says where it came from. */}

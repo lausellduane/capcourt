@@ -5,7 +5,9 @@ import { Copy, Download, Image as ImageIcon, Share2, X } from 'lucide-react-nati
 import { renderCardImage } from './cardImage';
 import type { CardImage } from './cardImage';
 import type { Theme } from './favorite';
+import { fillCapPictures, useSavedTrades } from './saved';
 import type { SavedTrade } from './saved';
+import { useSettings } from './settings';
 import {
   canCopy,
   canShareImage,
@@ -34,8 +36,16 @@ interface Props {
 }
 
 /** A sheet from the bottom of the screen: where to share a saved trade. */
-export function ShareSheet({ trade, theme, onClose }: Props) {
+export function ShareSheet({ trade: opened, theme, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  // The copy in the saved list, which gains its cap picture if it was saved before those were kept.
+  const saved = useSavedTrades();
+  const trade = opened ? (saved.find((t) => t.id === opened.id) ?? opened) : opened;
+  const { capOnShare } = useSettings();
+  const needsCap = capOnShare && trade !== null && !trade.cap;
+  useEffect(() => {
+    if (needsCap) void fillCapPictures();
+  }, [needsCap]);
   const [note, setNote] = useState<string>();
   useEffect(() => setNote(undefined), [trade]);
   const card = useRef<View>(null);
@@ -52,7 +62,7 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
     let made: CardImage | null = null;
     setWebImage(null);
     if (trade) {
-      void renderCardImage(trade).then((image) => {
+      void renderCardImage(trade, capOnShare).then((image) => {
         made = image;
         if (current) setWebImage(image);
         else if (image) URL.revokeObjectURL(image.url);
@@ -62,7 +72,7 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
       current = false;
       if (made) URL.revokeObjectURL(made.url);
     };
-  }, [trade]);
+  }, [trade, capOnShare]);
 
   return (
     <Modal visible={trade !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -87,7 +97,7 @@ export function ShareSheet({ trade, theme, onClose }: Props) {
               ]}
             >
               <View style={{ transform: [{ scale: PREVIEW }], transformOrigin: 'top left' }}>
-                <ShareCard ref={card} trade={trade} onHeight={setCardHeight} />
+                <ShareCard ref={card} trade={trade} withCap={capOnShare} onHeight={setCardHeight} />
               </View>
             </View>
           ) : webImage ? (

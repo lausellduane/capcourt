@@ -319,6 +319,24 @@ export default function SettingsScreen() {
                 aria-labelledby="cap-on-saved"
               />
             </View>
+            <View style={[styles.row, styles.divided]}>
+              <View style={styles.rowText}>
+                <Text style={styles.label} nativeID="cap-on-share">
+                  Cap picture when sharing
+                </Text>
+                <Text style={styles.hint}>
+                  Adds the same picture to the card you share, under the trade. The card is taller with it.
+                </Text>
+              </View>
+              <Switch
+                value={settings.capOnShare}
+                onValueChange={(on) => setSetting('capOnShare', on)}
+                trackColor={{ false: COLORS.cardBorder, true: theme.accentDark }}
+                thumbColor={settings.capOnShare ? theme.accent : COLORS.textMuted}
+                accessibilityLabel="Cap picture when sharing"
+                aria-labelledby="cap-on-share"
+              />
+            </View>
           </View>
 
           <Text style={styles.group}>PRIVACY</Text>

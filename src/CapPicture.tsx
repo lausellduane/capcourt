@@ -7,7 +7,7 @@ import { ZONE_NAME, capView, millions } from '../server/src/capView';
 import type { CapView, Zone } from '../server/src/capView';
 import { COLORS } from './theme';
 
-const ZONE_COLOR: Record<Zone, string> = {
+export const ZONE_COLOR: Record<Zone, string> = {
   room: COLORS.success,
   over: '#38bdf8',
   tax: COLORS.warning,
@@ -16,14 +16,15 @@ const ZONE_COLOR: Record<Zone, string> = {
 };
 
 /** The lines, in the order they are drawn, with the colour of the zone that starts at each. */
-const MARKS = [
+export const MARKS = [
   { key: 'cap', label: 'Cap', color: ZONE_COLOR.over },
   { key: 'tax', label: 'Tax', color: ZONE_COLOR.tax },
   { key: 'first', label: '1st apron', color: ZONE_COLOR.first },
   { key: 'second', label: '2nd apron', color: ZONE_COLOR.second },
 ] as const;
 
-const PAD = 5_000_000;
+/** Room left at either end of the bars' shared scale. */
+export const PAD = 5_000_000;
 
 /** One team's payroll on a bar, against the cap, the tax and the two aprons. */
 function Bar({ view, low, high }: { view: CapView; low: number; high: number }) {

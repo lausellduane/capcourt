@@ -6,6 +6,8 @@
  * changes there, change it here as well.
  */
 import { Platform } from 'react-native';
+import { ZONE_NAME, capView, millions } from '../server/src/capView';
+import { MARKS, PAD as SCALE_PAD, ZONE_COLOR } from './CapPicture';
 import type { SavedTrade } from './saved';
 import { INNER_C, LOGO_GOLD, LOGO_WHITE, OUTER_C } from './Logo';
 import { BRAND_GAP, BRAND_MARK, colorOf, sidesOf } from './TradeCards';
@@ -100,8 +102,162 @@ function write(ctx: CanvasRenderingContext2D, lines: Line[], x: number, top: num
   }
 }
 
-/** Draws the card for a saved trade. Resolves null off the web or if the browser can't. */
-export async function renderCardImage(trade: SavedTrade): Promise<CardImage | null> {
+const MUTED = '#a1a1aa';
+const TEXT = '#f4f4f5';
+const TRACK = '#242428';
+const WARNING = '#f59e0b';
+
+/**
+ * The cap picture under the trade, as CapPicture draws it on the phone: a
+ * legend, then each team's payroll before and after on a bar against the
+ * cap, the tax and the two aprons. Returns its height and how to draw it.
+ */
+function capBlock(ctx: CanvasRenderingContext2D, trade: SavedTrade): { height: number; draw: (top: number) => void } {
+  const none = { height: 0, draw: () => {} };
+  const cap = trade.cap;
+  if (!cap?.lines || cap.teams.length === 0 || cap.teams[0].postTradeTeamSalary === undefined) return none;
+  const names: Record<string, string> = {};
+  for (const leg of trade.trade) {
+    names[leg.from] = leg.fromName;
+    names[leg.to] = leg.toName;
+  }
+  const views = cap.teams.map((team) => capView(team, cap.lines));
+  const points = views.flatMap((v) => [v.before, v.after, v.marks.cap, v.marks.second]);
+  const low = Math.min(...points) - SCALE_PAD;
+  const high = Math.max(...points) + SCALE_PAD;
+  const inner = WIDTH - PAD_X * 2;
+  const at = (n: number) => PAD_X + Math.max(0, Math.min(1, (n - low) / (high - low))) * inner;
+
+  // Lay each team out first: the lines under a bar wrap, so its height isn't known until measured.
+  const DETAIL = `400 12px ${FONT}`;
+  const teams = views.map((view) => {
+    ctx.font = DETAIL;
+    const details: { text: string; color: string }[] = [];
+    const add = (text: string, color = MUTED) => {
+      for (const line of wrap(ctx, text, inner, 3)) details.push({ text: line, color });
+    };
+    add(`${view.standing}${view.players !== undefined ? ` · ${view.players} players` : ''}`);
+    if (view.zoneBefore) add(`Before the trade: ${ZONE_NAME[view.zoneBefore].toLowerCase()}`);
+    if (view.hardCap) {
+      add(
+        `${view.hardCap.isNew ? 'This trade hard-caps them' : 'Hard-capped'} at the ${view.hardCap.level} apron: ${
+          view.hardCap.room >= 0 ? `${millions(view.hardCap.room)} of room left` : `${millions(view.hardCap.room)} over it`
+        }`,
+        view.hardCap.isNew ? WARNING : MUTED,
+      );
+    }
+    return { view, details, height: 12 + 24 + 24 + 24 + details.length * 17 };
+  });
+  const height = PAD_TOP + 20 + 19 + teams.reduce((sum, team) => sum + team.height, 0) + 8;
+
+  const draw = (top: number) => {
+    const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+    const text = (value: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left', spacing = 0) => {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+      spaced.letterSpacing = `${spacing}px`;
+      ctx.fillText(value, x, y);
+    };
+    const bar = (x: number, y: number, width: number, h: number, radius: number) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, Math.max(0, width), h, radius);
+    };
+
+    let y = top + PAD_TOP;
+    text('CAP PICTURE WHEN SAVED', PAD_X, y + 7, `700 10px ${FONT}`, MUTED, 'left', 0.8);
+    y += 20;
+    let x = PAD_X;
+    for (const mark of MARKS) {
+      ctx.fillStyle = mark.color;
+      bar(x, y + 2, 3, 11, 1);
+      ctx.fill();
+      text(mark.label, x + 8, y + 8, `400 11px ${FONT}`, MUTED);
+      x += 8 + ctx.measureText(mark.label).width + 12;
+    }
+    y += 19;
+
+    for (const { view, details } of teams) {
+      const color = ZONE_COLOR[view.zone];
+      y += 12;
+      // The team, and the zone it ends up in.
+      const zone = ZONE_NAME[view.zone];
+      ctx.font = `700 11px ${FONT}`;
+      const chip = ctx.measureText(zone).width + 16;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      bar(WIDTH - PAD_X - chip + 0.5, y + 0.5, chip - 1, 19, 9.5);
+      ctx.stroke();
+      text(zone, WIDTH - PAD_X - chip / 2, y + 10, `700 11px ${FONT}`, color, 'center');
+      ctx.font = `700 13px ${FONT}`;
+      const name = wrap(ctx, names[view.teamId] ?? view.teamId, inner - chip - 8, 1)[0];
+      text(name, PAD_X, y + 10, `700 13px ${FONT}`, MUTED);
+      y += 24;
+
+      // Payroll before and after, and the change.
+      const before = `${millions(view.before)} → `;
+      text(before, PAD_X, y + 10, `400 15px ${FONT}`, MUTED);
+      const beforeWidth = ctx.measureText(before).width;
+      text(millions(view.after), PAD_X + beforeWidth, y + 10, `600 15px ${FONT}`, TEXT);
+      const change = view.after - view.before;
+      text(
+        Math.abs(change) < 50_000 ? 'no change' : `${change > 0 ? '+' : '−'}${millions(change)}`,
+        WIDTH - PAD_X,
+        y + 10,
+        `400 13px ${FONT}`,
+        MUTED,
+        'right',
+      );
+      y += 24;
+
+      // The bar: what was there, then what the trade added (solid) or took away (an outline).
+      const trackTop = y + 6;
+      ctx.fillStyle = TRACK;
+      bar(PAD_X, trackTop, inner, 8, 4);
+      ctx.fill();
+      ctx.save();
+      bar(PAD_X, trackTop, inner, 8, 4);
+      ctx.clip();
+      const kept = Math.min(view.before, view.after);
+      const moved = Math.max(view.before, view.after);
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = color;
+      ctx.fillRect(PAD_X, trackTop, at(kept) - PAD_X, 8);
+      ctx.globalAlpha = 1;
+      if (moved > kept) {
+        if (view.after > view.before) {
+          ctx.fillRect(at(kept), trackTop, at(moved) - at(kept), 8);
+        } else {
+          ctx.strokeStyle = color;
+          ctx.setLineDash([3, 2]);
+          ctx.strokeRect(at(kept) + 0.5, trackTop + 0.5, at(moved) - at(kept) - 1, 7);
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+      for (const mark of MARKS) {
+        ctx.fillStyle = mark.color;
+        bar(at(view.marks[mark.key]) - 1, y + 2, 2, 16, 1);
+        ctx.fill();
+      }
+      y += 24;
+
+      for (const line of details) {
+        text(line.text, PAD_X, y + 8, DETAIL, line.color);
+        y += 17;
+      }
+    }
+  };
+  return { height, draw };
+}
+
+/**
+ * Draws the card for a saved trade, with its cap picture under the trade if
+ * asked. Resolves null off the web or if the browser can't.
+ */
+export async function renderCardImage(trade: SavedTrade, withCap = false): Promise<CardImage | null> {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -142,7 +298,10 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
     }
   }
   const artHeight = rows.reduce((sum, r) => sum + r.height, 0) + GAP * (rows.length - 1);
-  const height = Math.ceil(artHeight + FOOTER);
+  const cap = withCap ? capBlock(ctx, trade) : { height: 0, draw: () => {} };
+  // Where the footer starts: under the trade, and under the cap picture when there is one.
+  const footerTop = artHeight + cap.height;
+  const height = Math.ceil(footerTop + FOOTER);
 
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
@@ -183,7 +342,9 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
 
   // Footer: the verdict on the left, the app's mark and name on the right.
   const verdict = trade.valid ? '#22c55e' : '#ef4444';
-  const centre = artHeight + FOOTER / 2;
+  cap.draw(artHeight);
+
+  const centre = footerTop + FOOTER / 2;
   ctx.strokeStyle = verdict;
   ctx.lineWidth = 1.4;
   ctx.lineCap = 'round';
@@ -207,11 +368,11 @@ export async function renderCardImage(trade: SavedTrade): Promise<CardImage | nu
     ctx,
     [{ text: trade.valid ? 'Legal under the CBA' : 'Not legal under the CBA', font: `700 12px ${FONT}`, color: verdict, height: FOOTER - PAD_TOP * 2 }],
     PAD_X + 18,
-    artHeight + PAD_TOP - PAD_TOP,
+    footerTop,
     'left',
   );
   const name = { text: 'Cap Court', font: `800 15px ${FONT}`, color: '#fff', height: FOOTER - PAD_TOP * 2, spacing: -0.3 };
-  write(ctx, [name], WIDTH - PAD_X, artHeight, 'right');
+  write(ctx, [name], WIDTH - PAD_X, footerTop, 'right');
   // The mark sits just left of the name. It is drawn on a 120-unit grid, a little right of that grid's middle.
   ctx.font = name.font;
   const nameWidth = ctx.measureText(name.text).width;
