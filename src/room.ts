@@ -1,4 +1,6 @@
 import { track } from './analytics';
+import { award } from './badges';
+import { report } from './board';
 import { clearTallies, tally } from './days';
 import { levelScores } from './levelScores';
 import type { LevelId } from './levelScores';
@@ -43,8 +45,13 @@ export function recordRoom(level: LevelId, stars: 0 | 1 | 2 | 3): number {
   else tally('roomBust', 1, level);
   // The level and how it went: nothing of who was on the board.
   track('room_signed', { level, stars });
+  award('room-perfect', stars === 3 && (level === 'allstar' || level === 'hof'));
+  if (streak > score.best) report('room', level, streak);
   return streak;
 }
+
+/** The longest streak at a level, for the leaderboard. */
+export const roomBest = (level: LevelId) => store.get(level).best;
 
 export const resetRoom = () => {
   store.reset();

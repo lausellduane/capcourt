@@ -29,6 +29,7 @@ export const BOARDS: BoardKind[] = [
   { id: 'fix', name: 'Fix the trade', unit: inARow, byLevel: true, most: 1000 },
   { id: 'who', name: 'Who is it?', unit: inARow, byLevel: true, most: 1000 },
   { id: 'gm', name: 'GM mode', unit: inARow, byLevel: true, most: 1000 },
+  { id: 'room', name: 'Cap Room', unit: inARow, byLevel: true, most: 1000 },
 ];
 
 export const boardKind = (id: string) => BOARDS.find((board) => board.id === id);

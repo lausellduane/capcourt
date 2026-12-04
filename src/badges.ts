@@ -18,6 +18,7 @@ import {
   Star,
   Swords,
   Users,
+  Wallet,
   Wrench,
   Zap,
 } from 'lucide-react-native';
@@ -53,6 +54,7 @@ export const BADGES = [
   { id: 'who-first', name: 'Sharp eye', how: 'Name a player on the first clue in Who is it?', Icon: Eye },
   { id: 'who-hof', name: 'Knows everyone', how: 'Name a player on the first clue on Hall of Famer.', Icon: Crown },
   { id: 'higher-15', name: 'On a heater', how: 'Get fifteen right in a row in Higher or lower.', Icon: ArrowUpDown },
+  { id: 'room-perfect', name: 'Every dollar', how: 'Find the best set in Cap Room on All Star or Hall of Famer, where no pay is shown.', Icon: Wallet },
   { id: 'gm-par', name: 'Under budget', how: 'Finish a GM mission with three stars.', Icon: Briefcase },
   { id: 'rival', name: 'Bragging rights', how: "Beat a friend's score in a challenge.", Icon: Swords },
 ] as const satisfies readonly Badge[];

@@ -88,8 +88,10 @@ export function RoomGame() {
 
   const toggle = (id: string) => {
     if (!board || signed) return;
-    if (picked.includes(id)) setPicked(picked.filter((other) => other !== id));
-    else if (picked.length < board.spots) setPicked([...picked, id]);
+    // From the latest picks, not the ones this render saw: two quick taps must both count.
+    setPicked((now) =>
+      now.includes(id) ? now.filter((other) => other !== id) : now.length < board.spots ? [...now, id] : now,
+    );
   };
 
   const sign = () => {

@@ -9,6 +9,7 @@ import { fixBest } from './fix';
 import { gmBest } from './gm';
 import { higherBest } from './higher';
 import { quizBest } from './quiz';
+import { roomBest } from './room';
 import { whoBest } from './who';
 
 const BESTS = {
@@ -18,6 +19,7 @@ const BESTS = {
   fix: fixBest,
   who: whoBest,
   gm: gmBest,
+  room: roomBest,
 };
 
 export function reportAllBests(): void {

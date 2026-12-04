@@ -34,6 +34,7 @@ const SHORT: Record<string, string> = {
   fix: 'Fix',
   who: 'Who is it?',
   gm: 'GM mode',
+  room: 'Cap Room',
 };
 
 const WHAT: Record<string, string> = {
@@ -45,6 +46,7 @@ const WHAT: Record<string, string> = {
   fix: 'Longest streak of trades fixed.',
   who: 'Longest streak of players named.',
   gm: 'Longest streak of missions done.',
+  room: 'Longest streak of boards with two stars or more.',
 };
 
 const LEVEL_ABOUT = Object.fromEntries(LEVELS.map((level) => [level.id, `Scores made on ${level.name}.`])) as Record<
