@@ -19,6 +19,7 @@ import { DailyCalendar } from '../DailyCalendar';
 import { openTeamPicker, themeFor, useTheme } from '../favorite';
 import { resetFix, useFixScores } from '../fix';
 import { resetHigher, useHigherScores } from '../higher';
+import { resetRoom, useRoomScores } from '../room';
 import { Aurora, SplitText } from '../flair';
 import { setSetting, useSettings } from '../settings';
 import { resetQuiz, useQuizScores } from '../quiz';
@@ -177,6 +178,7 @@ export default function SettingsScreen() {
   const quizScores = useQuizScores();
   const fix = useFixScores();
   const higher = useHigherScores();
+  const room = useRoomScores();
   const blitz = useBlitzScores();
   const who = useWhoScores();
   const challenge = useChallengeScore();
@@ -526,6 +528,19 @@ export default function SettingsScreen() {
               return {
                 tally: `best run ${score.best}`,
                 more: `${score.right} right, ${score.wrong} wrong · ${score.runs} ${score.runs === 1 ? 'run' : 'runs'} finished · on ${score.streak} now`,
+              };
+            }}
+          />
+
+          <GameScores
+            title="Cap Room"
+            onReset={resetRoom}
+            lines={(level) => {
+              const score = room[level];
+              if (score.good + score.bad === 0) return null;
+              return {
+                tally: `best streak ${score.best}`,
+                more: `${score.stars} ${score.stars === 1 ? 'star' : 'stars'} · ${score.good} good, ${score.bad} poor or bust · on ${score.streak} now`,
               };
             }}
           />
