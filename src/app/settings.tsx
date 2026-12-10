@@ -351,8 +351,8 @@ export default function SettingsScreen() {
                   Share anonymous usage data
                 </Text>
                 <Text style={styles.hint}>
-                  Which screens and games are used, and how they go, to help improve the app. Never your name, what you
-                  say or type, or your trades.
+                  Which screens and games are used, how they go, and errors the app runs into, to help improve it. Never
+                  your name, what you say or type, or your trades.
                 </Text>
               </View>
               <Switch

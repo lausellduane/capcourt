@@ -1,24 +1,33 @@
 /**
  * Usage analytics, sent to PostHog: which screens are opened, which games
- * are played and how they go, and how long a visit lasts. It is here to
- * show how the app is used, not who uses it.
+ * are played and how they go, how long a visit lasts, and what went wrong.
+ * It is here to show how the app is used, not who uses it.
  *
  * What is sent is an event name, a few plain facts about it (a level, a
  * count, right or wrong), and a random id made up on this device. Never a
- * name, the leaderboard name, anything typed or said, or a trade.
+ * name, the leaderboard name, anything typed or said, or a trade. An error
+ * is sent as its kind, its message with anything it quotes taken out, and
+ * where in the code it happened: see errorReport.ts.
  *
  * It is off unless EXPO_PUBLIC_POSTHOG_KEY is set, and the player can turn
  * it off in Settings. Events go straight to PostHog's capture API, so there
  * is no native code and nothing to rebuild.
  */
-import { AsyncStorage } from './storage';
+import Constants from 'expo-constants';
 import { AppState, Dimensions, Platform } from 'react-native';
+import { describeError } from './errorReport';
+import { AsyncStorage } from './storage';
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '';
 /** PostHog's US cloud unless told otherwise; the EU one is https://eu.i.posthog.com. */
 const HOST = (process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com').replace(/\/+$/, '');
 
 const STORAGE_KEY = 'capcourt.analytics.v1';
+/** An error the app could not carry on from, kept until it is known to be sent: the app may close first. */
+const CRASH_KEY = 'capcourt.analytics.crash.v1';
+/** The most errors reported from one opening of the app, so one that repeats cannot flood. */
+const MOST_ERRORS = 30;
+const APP_VERSION = Constants.expoConfig?.version;
 /** Events are sent together: when this many are waiting, or after this long. */
 const FLUSH_AT = 20;
 const FLUSH_EVERY = 10_000;
@@ -98,7 +107,16 @@ const ready = AsyncStorage.getItem(STORAGE_KEY)
     if (deviceId) return;
     deviceId = uuid7();
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ id: deviceId })).catch(() => {});
-  });
+  })
+  // A crash from last time that never got sent goes out now, ahead of everything else.
+  .then(() => AsyncStorage.getItem(CRASH_KEY))
+  .then((stored) => {
+    if (!stored) return;
+    void AsyncStorage.setItem(CRASH_KEY, '').catch(() => {});
+    const crash = JSON.parse(stored) as Queued;
+    if (on() && typeof crash.event === 'string') queue.unshift(crash);
+  })
+  .catch(() => {});
 
 /** Whether this build has anywhere to send usage data at all. */
 export const ANALYTICS_AVAILABLE = KEY !== '';
@@ -136,6 +154,26 @@ export function track(event: string, properties: Properties = {}): void {
   if (queue.length >= FLUSH_AT) void flush();
 }
 
+let errorsReported = 0;
+
+/**
+ * Records that something went wrong. `fatal` means the app could not carry on.
+ * A fatal one is also kept on the device, in case the app closes before it is sent.
+ */
+export function reportError(error: unknown, fatal: boolean): void {
+  try {
+    if (!on() || errorsReported >= MOST_ERRORS) return;
+    errorsReported++;
+    const { type, message, stack } = describeError(error);
+    track('$exception', { $exception_type: type, $exception_message: message, $exception_stack: stack, $exception_fatal: fatal, $app_version: APP_VERSION });
+    const sent = queue[queue.length - 1];
+    if (fatal && sent?.event === '$exception') void AsyncStorage.setItem(CRASH_KEY, JSON.stringify(sent)).catch(() => {});
+    void flush();
+  } catch {
+    // Reporting an error must never be the cause of another.
+  }
+}
+
 /** Records a screen coming into view. The same screen twice in a row counts once. */
 export function screen(name: string): void {
   if (name === screenName) return;
@@ -164,6 +202,8 @@ export async function flush(): Promise<void> {
       }),
     });
     if (!response.ok && response.status >= 500) throw new Error(String(response.status));
+    // A crash that has gone out need not be kept for the next opening.
+    if (batch.some((item) => item.properties.$exception_fatal === true)) void AsyncStorage.setItem(CRASH_KEY, '').catch(() => {});
   } catch {
     // No network, or PostHog is down: keep them, oldest first, unless it has since been turned off.
     if (on()) queue = [...batch, ...queue].slice(-MOST_QUEUED);
@@ -190,4 +230,20 @@ if (KEY !== '') {
     state = next;
   });
   track('Application Opened');
+
+  // Errors nothing in the app caught. On a phone the system says whether the app can carry on;
+  // in a browser the page stays open, so none there is counted as fatal.
+  type Handler = (error: unknown, isFatal?: boolean) => void;
+  const phoneErrors = (globalThis as { ErrorUtils?: { getGlobalHandler?: () => Handler | undefined; setGlobalHandler?: (handler: Handler) => void } }).ErrorUtils;
+  const page = globalThis as { addEventListener?: (type: string, listener: (event: { error?: unknown; message?: unknown; reason?: unknown }) => void) => void };
+  if (phone && phoneErrors?.setGlobalHandler) {
+    const before = phoneErrors.getGlobalHandler?.();
+    phoneErrors.setGlobalHandler((error, isFatal) => {
+      reportError(error, isFatal === true);
+      before?.(error, isFatal);
+    });
+  } else if (!phone && page.addEventListener) {
+    page.addEventListener('error', (event) => reportError(event.error ?? event.message, false));
+    page.addEventListener('unhandledrejection', (event) => reportError(event.reason, false));
+  }
 }
