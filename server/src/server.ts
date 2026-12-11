@@ -19,6 +19,7 @@ import { createRuleExtractor } from './parse/rules.ts';
 import { blitzTrades, challengeDate, quizHints, quizTrade } from './quiz.ts';
 import { roomBoard } from './room.ts';
 import { whoGuess, whoPuzzle } from './who.ts';
+import { byteRange } from './range.ts';
 import { SpeechRequestError, loadSpeechModel, speak } from './speech.ts';
 import type { League, TradeProposal } from './types.ts';
 
@@ -418,14 +419,27 @@ const server = createServer(async (req, res) => {
     const query = new URL(req.url, 'http://localhost').searchParams;
     // Past the day's cap the app is told the voice is away, and uses the device's own.
     if (!speechToday.left()) return send(res, 503, { error: 'The voice is not available.' });
-    speechToday.take();
+    // An iPhone's player asks for a sentence in parts, after the app has fetched it whole once;
+    // only the whole one counts towards the day's cap.
+    const rangeHeader = typeof req.headers.range === 'string' ? req.headers.range : undefined;
+    if (!rangeHeader) speechToday.take();
     try {
       const wav = await speak(query.get('text') ?? '', query.get('voice') ?? '', Number(query.get('speed') ?? 1));
-      res.writeHead(200, {
-        'Content-Type': 'audio/wav',
-        'Content-Length': wav.length,
-        'Access-Control-Allow-Origin': '*',
-      });
+      const part = byteRange(rangeHeader, wav.length);
+      const headers = { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' };
+      if (part === 'none') {
+        res.writeHead(416, { ...headers, 'Content-Range': `bytes */${wav.length}` });
+        return res.end();
+      }
+      if (part) {
+        res.writeHead(206, {
+          ...headers,
+          'Content-Length': part.end - part.start + 1,
+          'Content-Range': `bytes ${part.start}-${part.end}/${wav.length}`,
+        });
+        return res.end(wav.subarray(part.start, part.end + 1));
+      }
+      res.writeHead(200, { ...headers, 'Content-Length': wav.length });
       return res.end(wav);
     } catch (e) {
       if (e instanceof SpeechRequestError) return send(res, 400, { error: e.message });
