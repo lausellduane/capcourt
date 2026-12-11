@@ -20,7 +20,7 @@ const players: Partial<Record<Moment, AudioPlayer>> = {};
 
 function playSound(moment: Moment): void {
   try {
-    const player = (players[moment] ??= createAudioPlayer(SOUNDS[moment]));
+    const player = (players[moment] ??= createAudioPlayer(SOUNDS[moment], { keepAudioSessionActive: true }));
     void player.seekTo(0);
     player.play();
   } catch {

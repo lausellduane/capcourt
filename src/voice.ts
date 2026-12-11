@@ -144,7 +144,8 @@ function play(url: string): Promise<void> {
   return new Promise((resolve) => {
     finish = resolve;
     try {
-      const mine = createAudioPlayer({ uri: url });
+      // The sound is kept hold of between sentences: letting go of it would cut off the mic if it had just been tapped.
+      const mine = createAudioPlayer({ uri: url }, { keepAudioSessionActive: true });
       player = mine;
       mine.addListener('playbackStatusUpdate', (status) => {
         if (status.didJustFinish && player === mine) release();

@@ -19,6 +19,17 @@ const loadNames = () => {
   });
 };
 
+/** How long to wait before listening again after being cut off, in milliseconds. */
+const RETRY_AFTER = 350;
+
+const listen = () =>
+  ExpoSpeechRecognitionModule.start({
+    lang: 'en-US',
+    interimResults: true,
+    continuous: false,
+    contextualStrings: names,
+  });
+
 /** Whichever screen started the listening now going on. */
 let owner: object | null = null;
 
@@ -38,7 +49,8 @@ export function useMic({ onText, onProblem }: Options) {
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
   // What the recognizer has heard this time, and whether it was passed on yet.
-  const session = useRef<{ transcript: string; others: string[]; sent: boolean }>({ transcript: '', others: [], sent: false });
+  // `again` is set while a second try is on its way, and `tried` once it has been used.
+  const session = useRef({ transcript: '', others: [] as string[], sent: false, tried: false, again: false });
   const handlers = useRef({ onText, onProblem });
   handlers.current = { onText, onProblem };
   loadNames();
@@ -69,6 +81,25 @@ export function useMic({ onText, onProblem }: Options) {
   });
   useSpeechRecognitionEvent('end', () => {
     if (owner !== me) return;
+    if (session.current.again) {
+      // Cut off before a word was heard: listen again once whatever cut in has let go of the sound.
+      session.current.again = false;
+      setTimeout(() => {
+        if (owner !== me) return;
+        if (session.current.sent) {
+          owner = null;
+          setListening(false);
+          return;
+        }
+        try {
+          listen();
+        } catch {
+          owner = null;
+          setListening(false);
+        }
+      }, RETRY_AFTER);
+      return;
+    }
     owner = null;
     setListening(false);
     // Some devices end without marking a result final.
@@ -77,7 +108,18 @@ export function useMic({ onText, onProblem }: Options) {
   });
   useSpeechRecognitionEvent('error', (event) => {
     if (owner !== me) return;
+    // On an iPhone, sound that was just stopped lets go of the audio a moment later, and that
+    // cuts off the listening that has only begun. Nothing was said yet, so try once more, quietly.
+    const s = session.current;
+    if (event.error === 'interrupted' && !s.tried && !s.sent && !s.transcript.trim()) {
+      s.tried = true;
+      s.again = true;
+      return;
+    }
+    // An error is the end of this listening, whether or not an 'end' follows it.
+    owner = null;
     setListening(false);
+    setHeard('');
     if (event.error === 'aborted') return;
     track('mic_problem', { error: event.error });
     handlers.current.onProblem(
@@ -89,22 +131,25 @@ export function useMic({ onText, onProblem }: Options) {
     );
   });
 
+  const asking = useRef(false);
   const start = useCallback(async () => {
-    session.current = { transcript: '', others: [], sent: false };
+    // A second tap while the first is still getting under way (the permission questions, or the
+    // moment before the recognizer says it has started) would start it twice, and the second
+    // start cuts off the first.
+    if (asking.current || owner === me) return;
+    asking.current = true;
+    session.current = { transcript: '', others: [], sent: false, tried: false, again: false };
     setHeard('');
     try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync().finally(() => {
+        asking.current = false;
+      });
       if (!permission.granted) {
         handlers.current.onProblem('Cap Court needs microphone permission to listen. You can also type below.');
         return;
       }
       owner = me;
-      ExpoSpeechRecognitionModule.start({
-        lang: 'en-US',
-        interimResults: true,
-        continuous: false,
-        contextualStrings: names,
-      });
+      listen();
     } catch {
       if (owner === me) owner = null;
       handlers.current.onProblem("Speech recognition isn't available here. You can type below.");
