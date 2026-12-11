@@ -4,12 +4,14 @@
  * rest are still being made. If the server can't speak, the device's own
  * voice says it instead.
  */
-import { createAudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import type { AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import { VOICES, voicesOf } from '../server/src/voices';
 import type { Voice } from '../server/src/voices';
+import { track } from './analytics';
 import { API_URL } from './api';
 import { getSettings } from './settings';
 import type { Settings } from './settings';
@@ -103,9 +105,26 @@ export const useSpeaking = () =>
     () => speaking,
   );
 let player: AudioPlayer | undefined;
-let finish: (() => void) | undefined;
+/** Told whether the sentence was heard, or false when it never started. */
+let finish: ((played: boolean) => void) | undefined;
+/** A sentence that has made no sound after this long, in milliseconds, is taken as not going to. */
+const START_WITHIN = 5000;
 
-function release(): void {
+/**
+ * Gets an iPhone ready to speak. Left alone, the ring switch on its side silences a reply even
+ * at full volume. Someone who asks the app something expects to hear the answer, and the app
+ * has its own mute, so a reply plays whatever the switch says. Sounds played afterwards do too.
+ */
+async function loud(): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+  } catch {
+    // Left as it was.
+  }
+}
+
+function release(played = true): void {
   const done = finish;
   finish = undefined;
   try {
@@ -115,7 +134,7 @@ function release(): void {
     // Already gone.
   }
   player = undefined;
-  done?.();
+  done?.(played);
 }
 
 /** Stops anything being said. */
@@ -139,20 +158,27 @@ async function prepare(url: string): Promise<boolean> {
   }
 }
 
-/** Plays one prepared sentence to the end. */
-function play(url: string): Promise<void> {
+/** Plays one prepared sentence to the end. False if it could not be played. */
+function play(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     finish = resolve;
     try {
       // The sound is kept hold of between sentences: letting go of it would cut off the mic if it had just been tapped.
       const mine = createAudioPlayer({ uri: url }, { keepAudioSessionActive: true });
       player = mine;
+      let started = false;
+      setTimeout(() => {
+        if (player === mine && !started) release(false);
+      }, START_WITHIN);
       mine.addListener('playbackStatusUpdate', (status) => {
-        if (status.didJustFinish && player === mine) release();
+        if (player !== mine) return;
+        if (status.playing || status.currentTime > 0) started = true;
+        if (status.error) release(false);
+        else if (status.didJustFinish) release();
       });
       mine.play();
     } catch {
-      release();
+      release(false);
     }
   });
 }
@@ -192,12 +218,20 @@ export async function say(text: string): Promise<void> {
     ready.push((ready[i - 1] ?? Promise.resolve(true)).then((ok) => (ok && mine === turn ? prepare(urls[i]) : false)));
   }
 
+  await loud();
+  if (mine !== turn) return;
+
   for (let i = 0; i < urls.length; i++) {
     const ok = await ready[i];
     if (mine !== turn) return;
     if (!ok) return sayOnDevice(parts.slice(i).join(' '), tone, settings.voice, mine);
-    await play(urls[i]);
+    const played = await play(urls[i]);
     if (mine !== turn) return;
+    if (!played) {
+      // The server made it but this device would not play it: its own voice says the rest.
+      track('voice_problem', { why: 'no_sound' });
+      return sayOnDevice(parts.slice(i).join(' '), tone, settings.voice, mine);
+    }
   }
   setSpeaking(false);
 }
