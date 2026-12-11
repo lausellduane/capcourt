@@ -19,8 +19,12 @@ function loadShareToApp(): ImageModules['shareToApp'] {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const direct = (require('react-native-share') as DirectShare).default;
     return async (uri, app) => {
+      // On an iPhone the library can't hand a picture to another app: it opens the app's website
+      // or the App Store in its place, with the picture's file name as the text. The phone's own
+      // share menu does take a picture to any of them, so that is used there.
+      if (Platform.OS !== 'android') return false;
       try {
-        if (Platform.OS === 'android' && !(await direct.isPackageInstalled(app.androidPackage)).isInstalled) {
+        if (!(await direct.isPackageInstalled(app.androidPackage)).isInstalled) {
           return false;
         }
         await direct.shareSingle({ social: app.social, url: uri, type: 'image/png' });
