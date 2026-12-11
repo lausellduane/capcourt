@@ -15,6 +15,8 @@
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Cap Court listens when you tap the microphone, so you can say a trade instead of typing it.",
         "NSSpeechRecognitionUsageDescription": "Cap Court turns what you say into text so it can check the trade.",
+        "NSPhotoLibraryUsageDescription": "Cap Court does not read your photos. This is only asked for if you choose to save a trade picture to your library when sharing it.",
+        "NSPhotoLibraryAddUsageDescription": "Cap Court saves a trade picture to your photo library when you choose Save Image while sharing it.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
