@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0B0B0D"
-    },
     "scheme": "capcourt",
     "description": "Record NBA trade ideas with your voice. AI instantly validates them against the CBA, salaries, and team cap sheets.",
     "ios": {
@@ -31,7 +26,9 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "package": "app.capcourt",
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0B0D"
@@ -53,7 +50,17 @@
           "speechRecognitionPermission": "Cap Court turns what you say into text so it can check the trade."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0B0D"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -61,10 +68,14 @@
     "extra": {
       "router": {
         "root": "src/app"
+      },
+      "eas": {
+        "projectId": "a338baea-9447-4920-99db-23d4e2a369b7"
       }
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "owner": "lausellduane"
   }
 }
