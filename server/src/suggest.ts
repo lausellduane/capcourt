@@ -324,7 +324,7 @@ const MAX_BACK = 3;
  * nobody to spare are kept: one that still works with a player left out is that
  * smaller set with a passenger. Fewest players first, then the least salary; one
  * is shown for each best-paid player in it, with a count of the others like it.
- * `total` is how many were found in all.
+ * `total` is how many were found in all. With `distinct` false every set is given, up to the limit.
  *
  * When no set works on its own, usually because the sending team would end up with too
  * many players, each is tried again with the sending team adding one more of its own,
@@ -336,6 +336,8 @@ export function returnPackages(
   taker: TeamId,
   league: League,
   limit = 12,
+  /** One for each best-paid player, as the app shows them; false gives every set found. */
+  distinct = true,
 ): { suggestions: Suggestion[]; total: number } {
   const date = proposal.date ?? new Date().toISOString().slice(0, 10);
   const team = league.teams[taker];
@@ -394,12 +396,12 @@ export function returnPackages(
   for (const { players } of found) kinds.set(players[0].id, (kinds.get(players[0].id) ?? 0) + 1);
   const shown = new Set<string>();
   const suggestions = found
-    .filter(({ players }) => !shown.has(players[0].id) && Boolean(shown.add(players[0].id)))
+    .filter(({ players }) => !distinct || (!shown.has(players[0].id) && Boolean(shown.add(players[0].id))))
     .slice(0, limit)
     .map(({ players, extra, proposal: whole, result }) => {
       const names = list(players.map((p) => `${p.name} (${money(p.salary)})`));
       const along = extra ? `${league.teams[giver].name} adds ${extra.name} (${money(extra.salary)})` : '';
-      const similar = (kinds.get(players[0].id) ?? 1) - 1;
+      const similar = distinct ? (kinds.get(players[0].id) ?? 1) - 1 : 0;
       return {
         description: `${team.name} sends back ${names}${along ? `, and ${along}` : ''}.`,
         // The best-paid player leads, as the one the package is about; the rest go on a line below.

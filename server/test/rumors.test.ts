@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validateTrade } from '../src/engine/validate.ts';
 import { currentLeague } from './fixtures/league-2026-12-02.ts';
-import { draftAll, draftsFor, draftsPage, readRumors } from '../src/rumors.ts';
+import { draftAll, draftsFor, draftsPage, picksIn, playersOnly, postFor, readRumors, receivedBy, replyFor, tradeWithPicks } from '../src/rumors.ts';
 
 const TODAY = '2026-12-11';
 
@@ -72,7 +72,63 @@ test('every draft is a trade the engine calls legal, moves the player asked abou
     assert.ok(draft.post.length <= 280, `${draft.key} is ${draft.post.length} characters`);
     assert.match(draft.post, /^Trade rumor \(per A Reporter\): .+ to the .+\?/);
     assert.match(draft.post, /Checked with Cap Court$/);
+    // Every way kept to choose between is legal too, and the first is the one the post describes.
+    assert.ok(draft.options && draft.options.length >= 1 && draft.options.length <= 8);
+    assert.equal(draft.options[0].post, draft.post);
+    assert.deepEqual(draft.options[0].proposal, draft.proposal);
+    assert.equal(new Set(draft.options.map((o) => JSON.stringify(o.proposal.transfers))).size, draft.options.length, 'no way twice');
+    for (const way of draft.options) {
+      const checked = validateTrade(way.proposal, currentLeague);
+      assert.deepEqual(checked.issues.filter((i) => i.severity === 'violation' && i.code !== 'EMPTY_SIDE'), [], `${draft.key} option`);
+      assert.ok(way.post.length <= 280);
+    }
   }
+});
+
+test('draft picks can be added to a trade, and the engine has the last word', () => {
+  const [draft] = draftsFor({ player: 'Jarred Vanderbilt', from: 'Lakers', suitors: ['Jazz'], reporter: 'R' }, currentLeague, TODAY).drafts;
+  assert.ok(draft, 'there is a trade to add to');
+  const about = { id: 'jarred-vanderbilt', name: draft.player };
+  const own = (team: string, round: 1 | 2) => {
+    const pick = (currentLeague.teams[team].picks ?? []).find((p) => p.round === round && p.originalTeam === team && !p.conditional && !p.frozen);
+    assert.ok(pick, `${team} has a round ${round} pick of its own`);
+    return { from: team, year: pick.year, round: pick.round, originalTeam: pick.originalTeam };
+  };
+
+  const second = own('UTA', 2);
+  const made = tradeWithPicks(draft.proposal, [second], draft.from, draft.to, currentLeague, TODAY);
+  assert.ok('proposal' in made, 'a second-round pick can go along');
+  assert.deepEqual(picksIn(made.proposal), [second]);
+  assert.deepEqual(playersOnly(made.proposal).transfers, playersOnly(draft.proposal).transfers);
+  // The pick goes to the other team, and the post and the card both say so.
+  const got = receivedBy('LAL', made.proposal, currentLeague);
+  assert.equal(got[got.length - 1].label, `${second.year} second-round pick`);
+  const post = postFor('R', about, draft.from, draft.to, made.proposal, currentLeague);
+  assert.match(post, new RegExp(`LAL get .+ and a ${second.year} second`));
+  assert.ok(post.length <= 280);
+  // The player the rumor is about leads his new team's side.
+  assert.equal(receivedBy('UTA', made.proposal, currentLeague, about.id)[0].label, 'Jarred Vanderbilt');
+
+  // Adding again from the result replaces the picks, it does not pile them up.
+  const again = tradeWithPicks(made.proposal, [], draft.from, draft.to, currentLeague, TODAY);
+  assert.ok('proposal' in again);
+  assert.deepEqual(picksIn(again.proposal), []);
+
+  // A pick from a team outside the trade, and one the team does not have.
+  assert.ok('problems' in tradeWithPicks(draft.proposal, [own('BOS', 2)], draft.from, draft.to, currentLeague, TODAY));
+  const madeUp = tradeWithPicks(draft.proposal, [{ from: 'UTA', year: 2031, round: 1, originalTeam: 'XYZ' }], draft.from, draft.to, currentLeague, TODAY);
+  assert.ok('problems' in madeUp && madeUp.problems.length > 0);
+});
+
+test('a reply gives another way without saying the rumor again', () => {
+  const [draft] = draftsFor({ player: 'Jarred Vanderbilt', from: 'Lakers', suitors: ['Jazz'], reporter: 'R' }, currentLeague, TODAY).drafts;
+  assert.ok(draft?.options && draft.options.length > 1, 'there is more than one way');
+  const reply = replyFor({ id: 'jarred-vanderbilt', name: draft.player }, draft.from, draft.to, draft.options[1].proposal, currentLeague);
+  assert.match(reply, /^Another way it works under the CBA:\nUTA get Jarred Vanderbilt/);
+  assert.match(reply, /\nLAL get .+\n\nChecked with Cap Court$/);
+  assert.doesNotMatch(reply, /rumor/i);
+  assert.ok(reply.length <= 280);
+  assert.notEqual(reply, replyFor({ id: 'jarred-vanderbilt', name: draft.player }, draft.from, draft.to, draft.options[0].proposal, currentLeague));
 });
 
 test('a player nobody has heard of, a team that is not one, and his own team', () => {
