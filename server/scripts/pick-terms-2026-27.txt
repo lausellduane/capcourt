@@ -27,8 +27,8 @@ BOS 28 sure: Boston keeps it outright only at No. 1. Otherwise San Antonio can s
 BOS 29 gone: It is pooled with Portland's and Milwaukee's picks. Portland takes the best and the worst, Washington the middle one, and Boston keeps none.
 
 BKN 27 sure: Houston can swap its own pick for this one, so Brooklyn ends up with one of the two.
+BKN 27NYK maybe: Brooklyn holds New York's pick only if it lands 1-16; at 17-30 it goes to New Orleans. What Brooklyn owes New Orleans if it does not go was not reported.
 BKN 28 sure: It is in a multi-team swap with Philadelphia (if 9-30), Phoenix and New York; Brooklyn takes the best one or two of the group.
-BKN 29DAL sure: Brooklyn gets the worst of Dallas', Phoenix's and Houston's picks.
 
 CHA 27DAL maybe: Charlotte gets it only if it lands 3-30; Dallas keeps it at 1-2.
 CHA 27MIA maybe: Charlotte gets it only if it lands 15-30; Miami keeps it at 1-14.
@@ -43,7 +43,7 @@ CLE 29 gone: It is pooled with Utah's and Minnesota's (6-30) picks. Utah takes t
 
 DAL 27 owed: Dallas keeps it only at 1-2; at 3-30 it goes to Charlotte.
 DAL 28 sure: Oklahoma City can swap its own pick for this one.
-DAL 29 gone: It is pooled with Houston's and Phoenix's picks. Houston takes the best two and Brooklyn the other; Dallas keeps none.
+DAL 29 gone: It is pooled with Houston's and Phoenix's picks. Houston takes the best two and New Orleans the other; Dallas keeps none.
 DAL 30 sure: San Antonio can swap for it, with Minnesota in the same chain; Dallas ends up with the worse of its own and San Antonio's picks.
 
 DEN 27 owed: Denver keeps it at 1-5. At 6-30 it goes into a swap pool with Oklahoma City, the Clippers and Toronto, and Denver gets nothing back.
@@ -54,7 +54,7 @@ DEN 30 owed: Denver keeps it at 1-5. At 6-30 it goes to Oklahoma City if Denver 
 GSW 30 owed: Golden State keeps it at 1-20; at 21-30 it goes to Memphis.
 
 HOU 27 sure: Houston can swap it for Brooklyn's pick.
-HOU 29 sure: It is pooled with Dallas' and Phoenix's picks. Houston takes the best two of the three and Brooklyn gets the other.
+HOU 29 sure: It is pooled with Dallas' and Phoenix's picks. Houston takes the best two of the three and New Orleans gets the other.
 
 LAC 27 sure: It is in a swap pool with Denver (6-30), Oklahoma City and Toronto. Oklahoma City takes the best; the Clippers get the better of what is left and Toronto's pick.
 LAC 28 gone: At 17-30 it goes to Boston. At 1-16 it is part of a swap with Boston, San Antonio and Philadelphia.
@@ -85,6 +85,8 @@ MIN 29 owed: Minnesota keeps it at 1-5. At 6-30 it is pooled with Cleveland's an
 MIN 30 sure: Minnesota keeps it at No. 1. Otherwise it is in a swap with San Antonio and Dallas, and Charlotte holds a swap right as well.
 
 NOP 27 sure: It is pooled with Milwaukee's pick. New Orleans keeps the better one, and the other goes to Atlanta if it lands 5-30.
+NOP 27NYK maybe: New Orleans gets New York's pick, by way of Brooklyn, only if it lands 17-30.
+NOP 29DAL sure: New Orleans gets the worst of Dallas', Phoenix's and Houston's picks, by way of Brooklyn.
 
 NYK 28 sure: It is in a multi-team swap with Brooklyn, Phoenix and Philadelphia; New York ends up with the middle or worst pick of its group.
 
@@ -102,7 +104,7 @@ PHI 29 sure: Philadelphia can swap it for the Clippers' pick if theirs lands 4-3
 
 PHX 27UTA sure: Phoenix gets the worst of Utah's (only if outside the top 5), Cleveland's and Minnesota's picks.
 PHX 28 sure: It is in a multi-team swap with Philadelphia (9-30), Washington, Brooklyn and New York; Phoenix ends up with the worst pick of the group.
-PHX 29 gone: It is pooled with Dallas' and Houston's picks. Houston takes the best two and Brooklyn the other; Phoenix keeps none of them.
+PHX 29 gone: It is pooled with Dallas' and Houston's picks. Houston takes the best two and New Orleans the other; Phoenix keeps none of them.
 PHX 30 sure: It is in a swap with Washington and Memphis; Phoenix ends up with the worst of the three picks.
 
 POR 28 sure: Portland can swap it for Milwaukee's pick, after which Washington holds a swap right with Milwaukee.
@@ -145,7 +147,6 @@ BOS 31 sure: It is pooled with Cleveland's pick. Utah takes the better one and B
 BOS 31HOU maybe: Boston gets it only if it lands 56-60.
 
 BKN 27 gone: It is pooled with Dallas' pick. Washington takes the better one and Milwaukee the other; Brooklyn keeps none.
-BKN 27LAL maybe: Brooklyn gets it only if the Lakers' 2027 first-round pick changes hands; otherwise it goes to Memphis.
 BKN 28PHI maybe: Brooklyn gets it only if Philadelphia's 2028 first-round pick lands 1-8.
 
 CHA 27 gone: It goes to Oklahoma City if San Antonio's 2027 first-round pick lands 1-16, or to Sacramento if it lands 17-30; Charlotte keeps none.
@@ -200,10 +201,10 @@ IND 31 sure: It is pooled with Miami's and Memphis' picks; Indiana ends up with 
 LAC 28 gone: It is pooled with Charlotte's pick. Charlotte takes the better one and Detroit the other; the Clippers keep none.
 LAC 30 gone: It is pooled with Utah's pick. Charlotte takes the better one and Utah the other; the Clippers keep none.
 
-LAL 27 gone: It goes to Brooklyn if the Lakers' 2027 first-round pick changes hands, and to Memphis if not; the Lakers keep none.
+LAL 27 gone: It goes to New Orleans if the Lakers' 2027 first-round pick changes hands, and to Memphis if not; the Lakers keep none.
 LAL 28 gone: It is pooled with Washington's pick. Orlando takes the better one and Washington the other; the Lakers keep none.
 
-MEM 27LAL maybe: Memphis gets it only if the Lakers' 2027 first-round pick does not go to Memphis; otherwise Brooklyn gets it.
+MEM 27LAL maybe: Memphis gets it only if the Lakers' 2027 first-round pick does not go to Memphis; otherwise New Orleans gets it.
 MEM 29ORL maybe: Memphis gets it only if Orlando's 2029 first-round pick lands 1-2.
 MEM 30 owed: Memphis keeps it at 31-50; at 51-60 it goes to Minnesota.
 MEM 30DEN sure: Memphis gets the best of Denver's, Houston's and Miami's picks.
@@ -226,6 +227,7 @@ MIN 30MEM maybe: Minnesota gets it only if it lands 51-60; Memphis keeps it at 3
 MIN 31 gone: It is pooled with Golden State's pick. Chicago takes the better one and Detroit the other; Minnesota keeps none.
 
 NOP 27 gone: It is pooled with Portland's pick. Charlotte takes the better one and Portland the other; New Orleans keeps none.
+NOP 27LAL maybe: New Orleans gets it, by way of Brooklyn, only if the Lakers' 2027 first-round pick changes hands; otherwise it goes to Memphis.
 NOP 27OKC sure: New Orleans gets the second best of Oklahoma City's, Houston's, Indiana's and Miami's picks.
 NOP 30 sure: Orlando can swap its own pick for this one.
 NOP 31 gone: It is pooled with Orlando's pick. Orlando takes the better one and Oklahoma City the other; New Orleans keeps none.
