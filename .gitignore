@@ -26,5 +26,8 @@ keystore.properties
 # analytics key from .env.local baked into it.
 dist-web/
 
+# What Cloudflare's tool keeps while putting the web version up (npm run deploy:web).
+.wrangler/
+
 # macOS folder metadata
 .DS_Store

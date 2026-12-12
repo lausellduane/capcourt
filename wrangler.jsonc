@@ -1,0 +1,15 @@
+// How the web version is put up at play.capcourt.app: `npm run deploy:web`.
+//
+// It is the app built as plain files (dist-web) and served by Cloudflare. The
+// address, play.capcourt.app, is attached to this Worker in Cloudflare's
+// dashboard and is left alone by a deploy, since no routes are named here.
+{
+  "name": "capcourt-play",
+  "compatibility_date": "2026-12-12",
+  "assets": {
+    "directory": "./dist-web",
+    // The app has pages of its own, such as /play. Without this, opening or
+    // reloading any page but the front one is "not found".
+    "not_found_handling": "single-page-application"
+  }
+}
