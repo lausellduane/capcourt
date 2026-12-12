@@ -1,6 +1,7 @@
 // Rebuilds src/data/current-2026-27.ts from Basketball-Reference's team payroll
 // pages (salaries, rosters) and Hoops Rumors' season lists (trade kickers,
-// vetoes, trade dates, two-way players, trade exceptions, cash).
+// vetoes, trade dates, two-way players, trade exceptions, cash). Trades those pages don't show
+// yet are put on top from scripts/trades-2026-27.txt.
 //
 //   npm run update-league            download every page (about two minutes), then rebuild
 //   npm run update-league -- <dir>   rebuild from pages already saved in <dir> as ATL.html,
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXTRA_PAGES, ascii, readExtras, slug } from './league-extras.mjs';
+import { applyTrades, readTrades } from './league-trades.ts';
 
 const SEASON = '2026-27';
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -305,6 +307,11 @@ const extras = readExtras(dir, { today: TODAY, maxCash: MAX_CASH });
 const used = new Set();
 const teams = PAGES.map((code) => parsePage(readFileSync(join(dir, `${code}.html`), 'utf8'), code, extras));
 
+// Trades the payroll pages don't show yet, from scripts/trades-2026-27.txt. Done before ids are
+// made unique: a page that still lists a traded player would otherwise make him two players.
+const recentTrades = readTrades(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'trades-2026-27.txt'), 'utf8'));
+const tradeNotes = applyTrades(teams, recentTrades, slug, TODAY);
+
 // Ids must be unique across the league.
 const seen = new Map();
 for (const team of teams) for (const p of team.roster) seen.set(p.id, (seen.get(p.id) ?? 0) + 1);
@@ -341,6 +348,8 @@ lines.push(
   `// RealGM. Picks tied up in protections or swaps are marked conditional: the`,
   `// engine lets them be traded but says it didn't check the conditions.`,
   `//`,
+  `// Trades the payroll pages don't show yet are put on top from scripts/trades-2026-27.txt.`,
+  `//`,
   `// Left out: players whose salary the payroll pages don't list. They count`,
   `// toward rosterCount (capped at 15):`,
   `// ${unlisted.join(', ') || 'none'}.`,
@@ -356,7 +365,8 @@ for (const t of teams) {
     `      teamSalary: ${num(t.teamSalary)},`,
   );
   if (!APRON_SALARY[t.id]) throw new Error(`No apron salary listed for ${t.id}`);
-  lines.push(`      apronSalary: ${num(APRON_SALARY[t.id])},`);
+  // The apron figure is kept by hand, so salary moved by a recent trade is added to it here.
+  lines.push(`      apronSalary: ${num(APRON_SALARY[t.id] + (t.salaryMoved ?? 0))},`);
   if (HARD_CAP[t.id]) lines.push(`      hardCap: '${HARD_CAP[t.id]}',`);
   lines.push(`      rosterCount: ${t.rosterCount},`, `      roster: [`);
   for (const p of t.roster) {
@@ -411,6 +421,7 @@ const listed = [
   ...Object.keys(extras.tradableOn),
   ...Object.keys(extras.aggregatableOn),
 ];
+for (const note of tradeNotes) console.log(`  ${note}`);
 const unmatched = [...new Set(listed)].filter((key) => !used.has(key));
 if (unmatched.length) console.log(`  on a list but not on a roster: ${unmatched.join(', ')}`);
 for (const t of teams) {

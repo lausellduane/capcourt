@@ -1,0 +1,41 @@
+# Trades the payroll pages don't show yet.
+#
+# Basketball-Reference's payroll pages can take days to record a trade. Until
+# they do, write the trade here and `npm run update-league` puts it on top of
+# what the pages say. The daily refresh does the same.
+#
+# A trade is its date on a line of its own, then one line for each player:
+#
+#   2026-12-10
+#   Trey Murphy III: NOP > BKN
+#   Another Player: BKN > NOP
+#
+# After a line, ", combine 2027-02-10" or ", combine now" says when the player's
+# salary can be combined in another trade, for when it isn't the usual two
+# months after the trade.
+#
+# Names are as the payroll pages spell them. Teams are the three-letter codes
+# the app uses (BKN, CHA and PHX, not BRK, CHO and PHO).
+#
+# Each player is checked on his own: once the pages have him on his new team,
+# his line does nothing. When the whole trade shows on the pages, the refresh
+# says so, and the trade can be deleted from here.
+#
+# What this moves: the player, his salary on both teams' totals and apron
+# figures, and each team's count of contracts. A moved player's trade bonus is
+# dropped, and his salary can't be combined in another trade for two months.
+#
+# What it does not do: draft picks (scripts/picks-2026-27.txt), cash, traded
+# player exceptions, or a hard cap a team took on by making the trade (the
+# HARD_CAP list in update-league.mjs). Change those by hand if the trade
+# involved them.
+
+# Checked on 2026-12-12 against Hoops Rumors and the Pelicans' announcement. Brooklyn also sent
+# New York's 2027 first (if 17-30), the worst of Dallas', Phoenix's and Houston's 2029 firsts,
+# the Lakers' 2027 second and its own 2028 second; those are in the picks files. Players dealt
+# from 11 to 16 December can have their salaries combined again from 10 February.
+2026-12-11
+Trey Murphy III: NOP > BKN, combine 2027-02-10
+Jordan Poole: NOP > BKN, combine 2027-02-10
+Michael Porter Jr.: BKN > NOP, combine 2027-02-10
+Terance Mann: BKN > NOP, combine 2027-02-10
