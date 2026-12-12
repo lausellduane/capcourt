@@ -137,15 +137,14 @@ function release(played = true): void {
   done?.(played);
 }
 
+/** Whether the device has a voice of its own. Some browsers, such as the one inside another app, have none. */
+const deviceVoice = (): boolean => Platform.OS !== 'web' || typeof globalThis.speechSynthesis !== 'undefined';
+
 /** Stops anything being said. */
 export function stopSpeaking(): void {
   turn++;
   release();
-  try {
-    Speech.stop();
-  } catch {
-    // Some browsers, such as the one inside another app, have no voice of their own to stop.
-  }
+  if (deviceVoice()) void Speech.stop().catch(() => {});
   setSpeaking(false);
 }
 
@@ -194,19 +193,16 @@ function sayOnDevice(text: string, tone: (typeof VOICE_TONES)[number], kind: Voi
   const over = () => {
     if (mine === turn) setSpeaking(false);
   };
-  try {
-    Speech.speak(text, {
-      language: 'en-US',
-      rate: tone.rate,
-      pitch: tone.pitch * standIn,
-      onDone: over,
-      onStopped: over,
-      onError: over,
-    });
-  } catch {
-    // No voice on this device at all: the reply stays on screen only.
-    over();
-  }
+  // With no voice on the device at all, the reply stays on screen only.
+  if (!deviceVoice()) return over();
+  Speech.speak(text, {
+    language: 'en-US',
+    rate: tone.rate,
+    pitch: tone.pitch * standIn,
+    onDone: over,
+    onStopped: over,
+    onError: over,
+  });
 }
 
 /** Speaks `text` in the chosen voice and tone, cutting off anything still being said. */
