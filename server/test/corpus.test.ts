@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CORPUS, DATE, readLines, sameTrade } from '../eval/lib.ts';
 import type { Sentence } from '../eval/lib.ts';
-import { currentLeague } from '../src/data/current-2026-27.ts';
+import { currentLeague } from './fixtures/league-2026-12-02.ts';
 import { handleTurn } from '../src/parse/converse.ts';
 import { createRuleExtractor } from '../src/parse/rules.ts';
 

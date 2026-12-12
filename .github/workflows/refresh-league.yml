@@ -58,7 +58,7 @@ jobs:
 
       # The one test that must pass: 30 teams, sane totals, nothing came back empty.
       - name: Sanity check
-        run: node --test --test-name-pattern="internally consistent" test/current.test.ts
+        run: node --test --test-name-pattern="internally consistent" test/live-data.test.ts
 
       # The file changes a little every day by itself: the date in its header,
       # and the trade bonus estimates, which shrink as the season goes on.
@@ -78,9 +78,9 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Many tests name specific players and teams, so a real trade can make
-      # them fail. That is reported in the pull request, not treated as a
-      # broken refresh.
+      # The tests that name players and teams run on a copy of the data kept in
+      # test/fixtures, so a real trade should not make them fail. If one does
+      # fail, that is reported in the pull request, not treated as a broken refresh.
       - name: Full tests
         id: tests
         if: steps.change.outputs.changed == 'true'
@@ -107,7 +107,7 @@ jobs:
             if [ "$TESTS" = "success" ]; then
               echo "All tests pass."
             else
-              echo "**Some tests fail with this data.** Several tests name specific players and teams, so a real trade can break them; check the run's log before merging."
+              echo "**Some tests fail with this data.** Check the run's log before merging."
             fi
             echo
             echo "Not refreshed here: draft picks, pick terms, hard caps and apron salaries, which are kept by hand."
