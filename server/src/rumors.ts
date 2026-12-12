@@ -182,7 +182,8 @@ export function receivedBy(team: TeamId, proposal: TradeProposal, league: League
       const round = asset.round === 1 ? 'first' : 'second';
       const via = asset.originalTeam === t.from ? '' : ` (via ${asset.originalTeam})`;
       picks.push({
-        label: `${asset.year} ${round}-round pick`,
+        // Written short: "second-round pick" doesn't fit half a card on two lines.
+        label: `${asset.year} ${asset.round === 1 ? '1st' : '2nd'}-round pick`,
         ...(via ? { detail: `via ${asset.originalTeam}` } : {}),
         said: `a ${asset.year} ${round}${via}`,
         saidShort: `a ${asset.year} ${round}${via}`,

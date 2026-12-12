@@ -102,7 +102,7 @@ test('draft picks can be added to a trade, and the engine has the last word', ()
   assert.deepEqual(playersOnly(made.proposal).transfers, playersOnly(draft.proposal).transfers);
   // The pick goes to the other team, and the post and the card both say so.
   const got = receivedBy('LAL', made.proposal, currentLeague);
-  assert.equal(got[got.length - 1].label, `${second.year} second-round pick`);
+  assert.equal(got[got.length - 1].label, `${second.year} 2nd-round pick`);
   const post = postFor('R', about, draft.from, draft.to, made.proposal, currentLeague);
   assert.match(post, new RegExp(`LAL get .+ and a ${second.year} second`));
   assert.ok(post.length <= 280);

@@ -52,6 +52,12 @@ export interface TeamSide {
   gets: Incoming[];
 }
 
+/**
+ * A draft pick's name as a card has room for it. Half a card is too narrow for
+ * "2031 second-round pick" on two lines, and it was cut off with an ellipsis.
+ */
+const onCard = (label: string) => label.replace(/\bfirst-round pick$/, '1st-round pick').replace(/\bsecond-round pick$/, '2nd-round pick');
+
 /** The trade from each team's point of view, in the order the teams first appear. */
 export function sidesOf(trade: SavedTrade): TeamSide[] {
   const sides = new Map<string, TeamSide>();
@@ -63,7 +69,7 @@ export function sidesOf(trade: SavedTrade): TeamSide[] {
   for (const leg of trade.trade) {
     side(leg.from, leg.fromName);
     const to = side(leg.to, leg.toName);
-    for (const asset of leg.assets) to.gets.push({ ...asset, from: leg.from });
+    for (const asset of leg.assets) to.gets.push({ ...asset, label: onCard(asset.label), from: leg.from });
   }
   return [...sides.values()];
 }
