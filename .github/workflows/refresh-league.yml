@@ -1,6 +1,8 @@
 # Keeps server/src/data/current-2026-27.ts fresh: once a day it re-downloads the
-# salary and contract pages, rebuilds the data file and, if something real
-# changed, opens (or updates) one pull request on the `data-refresh` branch.
+# salary and contract pages and rebuilds the data file. If something real
+# changed and every test passes, it commits the file to the main branch. If a
+# test fails it publishes nothing, and opens (or updates) one pull request on
+# the `data-refresh` branch for a person to look at.
 #
 # It refreshes only what `npm run update-league` can download. Draft picks,
 # pick terms, hard caps and apron salaries are kept by hand; see the notes at
@@ -80,14 +82,17 @@ jobs:
 
       # The tests that name players and teams run on a copy of the data kept in
       # test/fixtures, so a real trade should not make them fail. If one does
-      # fail, that is reported in the pull request, not treated as a broken refresh.
+      # fail, the data is not published; it goes to a pull request instead.
       - name: Full tests
         id: tests
         if: steps.change.outputs.changed == 'true'
         continue-on-error: true
         run: npm test
 
-      - name: Open or update the pull request
+      # Published straight to the main branch when every test passes. If a test
+      # fails, nothing is published: the data goes on the `data-refresh` branch
+      # with a pull request, for a person to look at.
+      - name: Publish
         if: steps.change.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,9 +110,9 @@ jobs:
             echo "Changed lines: $(git diff --numstat -- "$DATA_FILE" | cut -f1)"
             echo
             if [ "$TESTS" = "success" ]; then
-              echo "All tests pass."
+              echo "All tests pass. Published to $BASE."
             else
-              echo "**Some tests fail with this data.** Check the run's log before merging."
+              echo "**Some tests fail with this data, so it was not published.** Check the run's log before merging."
             fi
             echo
             echo "Not refreshed here: draft picks, pick terms, hard caps and apron salaries, which are kept by hand."
@@ -116,8 +121,24 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
           git add "$DATA_FILE"
+
+          if [ "$TESTS" = "success" ]; then
+            git commit -m "Refresh league data ($today)"
+            # The branch may have moved while this ran. The data file is only ever written here,
+            # so putting this commit on top of what arrived is safe.
+            if ! git push origin "HEAD:$BASE"; then
+              git pull --rebase origin "$BASE"
+              git push origin "HEAD:$BASE"
+            fi
+            # A pull request left from a day when tests failed is out of date now.
+            if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+              gh pr close "$BRANCH" --delete-branch --comment "Superseded: the refresh of $today passed every test and was published to $BASE."
+            fi
+            exit 0
+          fi
+
+          git checkout -B "$BRANCH"
           git commit -m "Refresh league data ($today)"
           git push --force origin "$BRANCH"
 
