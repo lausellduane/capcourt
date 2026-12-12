@@ -9,6 +9,7 @@
     "typecheck": "tsc -p .",
     "update-league": "node scripts/update-league.mjs",
     "rumors": "node scripts/rumor-drafts.ts",
+    "rumors:review": "node scripts/rumor-review.ts",
     "eval:corpus": "node --env-file-if-exists=.env.local eval/make-corpus.ts",
     "eval:run": "node --env-file-if-exists=.env.local eval/run-eval.ts",
     "eval:mishearings": "node --env-file-if-exists=.env.local eval/make-mishearings.ts"

@@ -51,13 +51,29 @@ are no rumors that fit, answer with an empty list: []
 
 ## What to do with the answer
 
-On a Mac, copy Grok's answer and run this in the `server` folder:
+Start the review page in the `server` folder, and open the address it prints:
 
-    pbpaste | npm run rumors
+    npm run rumors:review
 
-It prints where the drafts were written. Open that page, check each rumor at
-its link, and use the drafts you like. A trade drafted in the last week is
-not drafted again unless `--all` is added.
+Paste Grok's answer into the box at the top and press "Draft trades". Each
+draft can be reworded there, opened in X with the text filled in, and marked
+as posted or discarded. Check each rumor at its link first. A trade drafted
+in the last week is not drafted again.
+
+Under each draft, "Other packages" lists the other ways the trade could be
+done, and "Draft picks" lets picks be added to it; either changes the text
+and the picture to match.
+
+Once a draft is marked as posted, give it the post's address on X. Each of
+the other packages can then be opened as a reply under that post, one to a
+reply, with its own text and picture.
+
+The page runs on this computer only, and posts nothing by itself.
+
+Without the page, the same can be done from the terminal: on a Mac, copy the
+answer and run `pbpaste | npm run rumors`. The drafts go into the same queue,
+and are also written as a page of text whose path it prints. Adding `--all`
+redrafts trades from the last week too.
 
 ## What can go wrong
 

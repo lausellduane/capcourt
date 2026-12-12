@@ -24,6 +24,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8091", "--directory", "dist-web"],
       "port": 8091
+    },
+    {
+      "name": "capcourt-rumors",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/scripts/rumor-review.ts"],
+      "port": 8792
     }
   ]
 }

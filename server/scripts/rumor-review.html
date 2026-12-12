@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumor drafts · Cap Court</title>
+<style>
+  :root {
+    --bg: #0b0b0d; --card: #141416; --line: #242428; --text: #f4f4f5; --muted: #a1a1aa;
+    --gold: #facc15; --red: #f87171; --green: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h1 span { color: var(--gold); }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 34px 0 10px; }
+  p.lead { color: var(--muted); margin: 0 0 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  textarea { width: 100%; background: #0f0f11; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+  textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button, a.button { appearance: none; border: 1px solid var(--line); background: #1c1c20; color: var(--text); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, a.button:hover { border-color: #3a3a40; }
+  button.main, a.main { background: var(--gold); border-color: var(--gold); color: #111; font-weight: 600; }
+  button.quiet { background: transparent; color: var(--muted); }
+  button:disabled { opacity: .5; cursor: default; }
+  .title { font-weight: 650; font-size: 16px; }
+  .meta { color: var(--muted); font-size: 13px; margin: 2px 0 10px; overflow-wrap: anywhere; }
+  .meta a { color: var(--gold); }
+  .count { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .count.over { color: var(--red); font-weight: 600; }
+  .warn { border: 1px solid #5b4708; background: #1d1804; color: #fde68a; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-bottom: 10px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .note ul { margin: 4px 0 0; padding-left: 18px; }
+  .status { min-height: 22px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .status.bad { color: var(--red); }
+  .status ul { margin: 4px 0 0; padding-left: 18px; }
+  .empty { color: var(--muted); padding: 6px 0; }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 34px 0 10px; }
+  .picture { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .picture canvas { width: 330px; max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .picture .side { flex: 1 1 180px; color: var(--muted); font-size: 13px; }
+  .picture .side .row { margin-top: 0; margin-bottom: 8px; }
+  details.packages { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  details.packages > summary { margin: 0; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
+  .scroll { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 9px 12px; background: #19191c; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
+  td.num { color: var(--muted); font-variant-numeric: tabular-nums; width: 1%; text-align: right; padding-right: 4px; }
+  td.act { width: 1%; white-space: nowrap; text-align: right; }
+  td.act button { padding: 5px 12px; font-size: 13px; }
+  .who { display: flex; flex-direction: column; gap: 3px; }
+  .who span { white-space: nowrap; }
+  .who .pay { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; font-size: 12.5px; }
+  .none { color: var(--muted); }
+  tr.current td { background: rgba(250, 204, 21, 0.07); }
+  tr.current td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+  .inuse { display: inline-block; color: var(--gold); border: 1px solid rgba(250, 204, 21, 0.45); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 10px; }
+  fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0; padding: 8px 10px 10px; min-width: 0; }
+  legend { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 0 6px; }
+  .picklist { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; }
+  .pick { display: flex; gap: 8px; align-items: flex-start; padding: 5px 2px; font-size: 13.5px; cursor: pointer; border-radius: 6px; }
+  .pick:hover { background: rgba(255, 255, 255, 0.03); }
+  .pick input { margin-top: 3px; accent-color: var(--gold); }
+  .pick.off { cursor: default; color: var(--muted); }
+  .pick small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+  input[type=url] { flex: 1 1 260px; min-width: 0; background: #0f0f11; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; }
+  input[type=url]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .field { margin-top: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .replied { display: inline-block; color: var(--green); border: 1px solid rgba(74, 222, 128, 0.4); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+  td.act .row { margin: 0; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
+  .stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .stack .row button { padding: 3px 10px; font-size: 12.5px; }
+  .scroll, .picklist { scrollbar-width: thin; scrollbar-color: #3a3a40 transparent; }
+  h3 { font-size: 14px; margin: 16px 0 0; }
+  .done .title { font-weight: 500; }
+  .done pre { white-space: pre-wrap; color: var(--muted); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rumor drafts · <span>Cap Court</span></h1>
+  <p class="lead">Nothing here is posted for you. Check each rumor at its source, then post it yourself.</p>
+
+  <div class="card">
+    <label for="answer"><strong>Paste the scan's answer</strong></label>
+    <div class="meta">The list Grok gives back for the prompt in <code>scripts/rumor-prompt.md</code>.</div>
+    <textarea id="answer" rows="5" placeholder='[ { "player": "…", "suitors": ["…"] } ]'></textarea>
+    <div class="row">
+      <button class="main" id="scan">Draft trades</button>
+      <button class="quiet" id="clear">Clear</button>
+    </div>
+    <div class="status" id="scanStatus" role="status"></div>
+  </div>
+
+  <h2 id="newHeading">To review</h2>
+  <div id="new"></div>
+
+  <details id="usedBox"><summary id="usedHeading">Posted</summary><div id="used"></div></details>
+  <details id="discardedBox"><summary id="discardedHeading">Discarded</summary><div id="discarded"></div></details>
+</main>
+
+<script>
+'use strict';
+const LIMIT = 280;
+const $ = (id) => document.getElementById(id);
+// Everything from a rumor is put on the page as plain text, never as markup.
+const el = (tag, props = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node[key] = value;
+  }
+  for (const kid of kids) if (kid) node.append(kid);
+  return node;
+};
+
+async function call(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const data = await res.json().catch(() => ({ error: 'The answer could not be read.' }));
+  if (!res.ok && !data.error) data.error = `Failed (${res.status}).`;
+  return data;
+}
+
+let drafts = [];
+
+function replaceDraft(draft) {
+  drafts = drafts.map((d) => (d.id === draft.id ? draft : d));
+  render();
+}
+
+async function change(id, body) {
+  const data = await call('/api/draft', { id, ...body });
+  if (data.draft) replaceDraft(data.draft);
+  return data;
+}
+
+const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function source(draft) {
+  const meta = el('div', { class: 'meta' });
+  meta.append(`Source: ${draft.reporter || 'not given'}`);
+  // Only a web address is made into a link.
+  if (typeof draft.link === 'string' && draft.link.startsWith('https://')) {
+    meta.append(' · ', el('a', { href: draft.link, target: '_blank', rel: 'noopener noreferrer', text: 'open the post' }));
+  } else {
+    meta.append(' · no link: check it before posting');
+  }
+  meta.append(` · drafted ${when(draft.made)}`);
+  return meta;
+}
+
+// ---- The picture card ----
+// Drawn the way the app draws a shared trade (src/cardImage.ts): the two teams split the card
+// along a leaning seam, each side listing what that team receives. If the app's card changes
+// its look, change this to match.
+const CARD = { width: 330, scale: 3, padX: 14, padTop: 14, padBottom: 16, band: 26, footer: 50, lean: 0.05 };
+const CARD_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+// The Cap Court mark, as in src/Logo.tsx.
+const OUTER_C = 'M98 17 H78 A43 43 0 0 0 78 103 H98';
+const INNER_C = 'M98 46 H74 A14 14 0 0 0 74 74 H98';
+
+function wrapText(ctx, text, width, max) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  let last = `${kept[max - 1]}…`;
+  while (last.length > 2 && ctx.measureText(last).width > width) last = `${last.slice(0, -2)}…`;
+  kept[max - 1] = last;
+  return kept;
+}
+
+function sideLines(ctx, side, width) {
+  const lines = [
+    { text: side.id, font: `800 34px ${CARD_FONT}`, color: '#fff', height: 38, spacing: -1 },
+    { text: 'RECEIVES', font: `700 10px ${CARD_FONT}`, color: 'rgba(255,255,255,0.65)', height: 14, spacing: 1.2, after: 8 },
+  ];
+  if (side.gets.length === 0) lines.push({ text: 'Nothing back', font: `italic 400 13px ${CARD_FONT}`, color: 'rgba(255,255,255,0.6)', height: 18 });
+  for (const asset of side.gets) {
+    ctx.font = `700 15px ${CARD_FONT}`;
+    for (const text of wrapText(ctx, asset.label, width, 2)) lines.push({ text, font: `700 15px ${CARD_FONT}`, color: '#fff', height: 19 });
+    if (asset.detail) lines.push({ text: asset.detail, font: `400 12px ${CARD_FONT}`, color: 'rgba(255,255,255,0.75)', height: 17 });
+    lines[lines.length - 1].after = 8;
+  }
+  return lines;
+}
+
+function writeLines(ctx, lines, x, top, align) {
+  let y = top + CARD.padTop;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  for (const line of lines) {
+    ctx.font = line.font;
+    ctx.fillStyle = line.color;
+    ctx.letterSpacing = `${line.spacing ?? 0}px`;
+    ctx.fillText(line.text, x, y + line.height / 2);
+    y += line.height + (line.after ?? 0);
+  }
+}
+
+/** Draws the card for a trade on a new canvas. */
+function drawCard(card) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const { width: W, scale, padX, padTop, padBottom, band, footer } = CARD;
+  const lean = W * CARD.lean;
+  const [left, right] = card.sides;
+  const textWidth = W / 2 - padX - (lean + 6);
+  const leftLines = sideLines(ctx, left, textWidth);
+  const rightLines = sideLines(ctx, right, textWidth);
+  const tall = (lines) => padTop + lines.reduce((sum, l) => sum + l.height + (l.after ?? 0), 0) - (lines[lines.length - 1].after ?? 0) + padBottom;
+  const art = Math.max(tall(leftLines), tall(rightLines));
+  const height = Math.ceil(band + art + footer);
+  canvas.width = W * scale;
+  canvas.height = height * scale;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#101013';
+  ctx.fillRect(0, 0, W, height);
+
+  // A band across the top says what this is: an idea, not a trade that has been made.
+  writeLines(ctx, [{ text: 'TRADE IDEA', font: `700 10px ${CARD_FONT}`, color: '#facc15', height: band, spacing: 1.4 }], padX, -padTop, 'left');
+  writeLines(ctx, [{ text: 'NOT A DONE DEAL', font: `700 10px ${CARD_FONT}`, color: '#a1a1aa', height: band, spacing: 1.4 }], W - padX, -padTop, 'right');
+
+  const mid = W / 2;
+  const half = (points, color) => {
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  half([[0, band], [mid + lean, band], [mid - lean, band + art], [0, band + art]], left.color);
+  half([[mid + lean, band], [W, band], [W, band + art], [mid - lean, band + art]], right.color);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0, band, W, art);
+  writeLines(ctx, leftLines, padX, band, 'left');
+  writeLines(ctx, rightLines, W - padX, band, 'right');
+
+  // Footer: the verdict on the left, the app's mark and name on the right.
+  const footerTop = band + art;
+  const centre = footerTop + footer / 2;
+  const green = '#22c55e';
+  ctx.strokeStyle = green;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.arc(padX + 6.5, centre, 5.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(padX + 3.9, centre + 0.2);
+  ctx.lineTo(padX + 5.8, centre + 2.1);
+  ctx.lineTo(padX + 9.2, centre - 1.9);
+  ctx.stroke();
+  writeLines(ctx, [{ text: 'Legal under the CBA', font: `700 12px ${CARD_FONT}`, color: green, height: footer - padTop * 2 }], padX + 18, footerTop, 'left');
+  const name = { text: 'Cap Court', font: `800 15px ${CARD_FONT}`, color: '#fff', height: footer - padTop * 2, spacing: -0.3 };
+  writeLines(ctx, [name], W - padX, footerTop, 'right');
+  ctx.font = name.font;
+  const nameWidth = ctx.measureText(name.text).width;
+  ctx.save();
+  ctx.translate(W - padX - nameWidth - 6 - 20, centre - 10);
+  ctx.scale(20 / 120, 20 / 120);
+  ctx.translate(-6.5, 0);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 15;
+  ctx.stroke(new Path2D(OUTER_C));
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 13;
+  ctx.stroke(new Path2D(INNER_C));
+  ctx.restore();
+  return canvas;
+}
+
+const pngOf = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+
+function pictureBlock(draft) {
+  const block = el('div', { class: 'picture' });
+  // A trade that no longer works has no card: it would show a trade that can't be made.
+  if (draft.stale || !draft.card || draft.card.sides.length !== 2) return block;
+  let canvas;
+  try {
+    canvas = drawCard(draft.card);
+  } catch {
+    return block;
+  }
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `Picture card: ${draft.card.sides.map((side) => `${side.id} receives ${side.gets.map((g) => g.label).join(', ') || 'nothing'}`).join('; ')}`);
+  const copy = el('button', { text: 'Copy picture' });
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(canvas) })]);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = "Couldn't copy: save it instead";
+    }
+    setTimeout(() => (copy.textContent = 'Copy picture'), 1800);
+  };
+  const save = el('button', { text: 'Save picture' });
+  save.onclick = async () => {
+    const blob = await pngOf(canvas);
+    if (!blob) return;
+    const link = el('a', { href: URL.createObjectURL(blob), download: `capcourt-${draft.player.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${draft.to.toLowerCase()}.png` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+  };
+  block.append(
+    canvas,
+    el('div', { class: 'side' }, el('div', { class: 'row' }, copy, save), el('div', { text: "X can't take a picture from a link. Open the post in X, then paste the picture in, or attach the saved file." })),
+  );
+  return block;
+}
+
+// ---- The other packages ----
+/** A column of players, each with his pay beside his name. `none` is said when there are none. */
+function people(names, none) {
+  if (names.length === 0) return el('span', { class: 'none', text: none });
+  return el('div', { class: 'who' }, ...names.map((name) => {
+    const paid = /^(.*) \((\$[\d.]+M)\)$/.exec(name);
+    return paid ? el('span', {}, paid[1], el('span', { class: 'pay', text: paid[2] })) : el('span', { text: name });
+  }));
+}
+
+const playersOf = (proposal) => JSON.stringify(proposal.transfers.filter((t) => t.asset.kind === 'player'));
+// Draft picks added to a trade don't change which package it is.
+const sameTrade = (a, b) => playersOf(a) === playersOf(b);
+
+function packagesBlock(draft, feedback) {
+  const options = draft.options || [];
+  const box = el('details', { class: 'packages' });
+  if (options.length === 0) {
+    // A draft made before packages were kept to choose between.
+    box.append(el('summary', { text: draft.ways === 1 ? 'Packages: this is the only one found' : `Packages: ${draft.ways} found` }));
+    const note = el('div', { class: 'note' });
+    if (draft.alsoWorks && draft.alsoWorks.length) note.append('Also works:', el('ul', {}, ...draft.alsoWorks.map((way) => el('li', { text: way }))));
+    if (!draft.stale && draft.ways > 1) {
+      const again = el('button', { text: 'Work it out again to choose between them' });
+      again.onclick = async () => {
+        again.disabled = true;
+        const data = await call('/api/redo', { id: draft.id });
+        if (data.draft) replaceDraft(data.draft);
+        else {
+          again.disabled = false;
+          feedback.className = 'status bad';
+          feedback.textContent = data.error || 'No trade works now.';
+        }
+      };
+      note.append(el('div', { class: 'row' }, again));
+    }
+    box.append(note);
+    return box;
+  }
+  const more = draft.ways - options.length;
+  box.append(el('summary', { text: options.length === 1 ? 'Packages: this is the only one found' : `Other packages (${options.length - 1} more${more > 0 ? `, of ${draft.ways} found` : ''})` }));
+  const rows = options.map((option, index) => {
+    const current = sameTrade(option.proposal, draft.proposal);
+    let action;
+    if (current) action = el('span', { class: 'inuse', text: 'In use' });
+    else {
+      action = el('button', { text: 'Use this' });
+      action.setAttribute('aria-label', `Use package ${index + 1}`);
+      action.onclick = async () => {
+        action.disabled = true;
+        const data = await call('/api/choose', { id: draft.id, option: index });
+        if (data.draft) {
+          opened.add(draft.id);
+          if (data.note) notices.set(draft.id, data.note);
+          replaceDraft(data.draft);
+        } else {
+          action.disabled = false;
+          feedback.className = 'status bad';
+          feedback.textContent = data.error || "Couldn't switch.";
+        }
+      };
+    }
+    const row = el('tr', current ? { class: 'current' } : {},
+      el('td', { class: 'num', text: String(index + 1) }),
+      el('td', {}, people(option.back, 'Nobody: there is room to take him')),
+      el('td', {}, people(option.along, '—')),
+      el('td', { class: 'act' }, action),
+    );
+    return row;
+  });
+  const table = el('table', {},
+    el('thead', {}, el('tr', {},
+      el('th', { text: '#' }),
+      el('th', { text: `${draft.to} send back` }),
+      el('th', { text: `${draft.from} also send` }),
+      el('th', {}),
+    )),
+    el('tbody', {}, ...rows),
+  );
+  box.append(el('div', { class: 'scroll' }, table));
+  if (more > 0) box.append(el('div', { class: 'note', text: `Showing the ${options.length} simplest of ${draft.ways}: fewest players first, then least salary.` }));
+  // Stays open across a redraw once a package has been picked from it.
+  box.open = opened.has(draft.id);
+  box.ontoggle = () => (box.open ? opened.add(draft.id) : opened.delete(draft.id));
+  return box;
+}
+/** The drafts whose packages table is open. */
+const opened = new Set();
+/** The drafts whose picks chooser is open. */
+const pickers = new Set();
+/** Something to say on a draft the next time it is drawn, once. */
+const notices = new Map();
+
+// ---- Draft picks ----
+const pickKey = (team, pick) => `${team}|${pick.year}|${pick.round}|${pick.originalTeam}`;
+
+function picksBlock(draft, feedback) {
+  const box = el('details', { class: 'packages' });
+  const inTrade = new Set((draft.picksIn || []).map((pick) => pickKey(pick.from, pick)));
+  box.append(el('summary', { text: inTrade.size === 0 ? 'Draft picks (none added)' : `Draft picks (${inTrade.size} added)` }));
+  if (draft.stale || !draft.picks) return box;
+  const boxes = [];
+  const column = (team) => {
+    const list = el('div', { class: 'picklist' });
+    for (const pick of draft.picks[team] || []) {
+      const key = pickKey(team, pick);
+      const check = el('input', { type: 'checkbox', checked: inTrade.has(key), disabled: Boolean(pick.blocked) });
+      check.dataset.team = team;
+      check.dataset.year = pick.year;
+      check.dataset.round = pick.round;
+      check.dataset.original = pick.originalTeam;
+      if (!pick.blocked) boxes.push(check);
+      const words = el('span', {}, `${pick.year} ${pick.round === 1 ? 'first' : 'second'}${pick.originalTeam === team ? '' : ` (via ${pick.originalTeam})`}`);
+      // Why it can't be traded, or what it depends on.
+      if (pick.blocked || pick.terms) words.append(el('small', { text: pick.blocked || pick.terms }));
+      list.append(el('label', { class: `pick${pick.blocked ? ' off' : ''}` }, check, words));
+    }
+    if (!list.children.length) list.append(el('span', { class: 'none', text: 'No picks listed.' }));
+    return el('fieldset', {}, el('legend', { text: `${team} send` }), list);
+  };
+  const apply = el('button', { text: 'Update the trade' });
+  const status = el('span', { class: 'note' });
+  apply.onclick = async () => {
+    apply.disabled = true;
+    status.textContent = 'Checking…';
+    const picks = boxes.filter((b) => b.checked).map((b) => ({ from: b.dataset.team, year: Number(b.dataset.year), round: Number(b.dataset.round), originalTeam: b.dataset.original }));
+    const data = await call('/api/picks', { id: draft.id, picks });
+    if (data.draft) {
+      pickers.add(draft.id);
+      replaceDraft(data.draft);
+    } else {
+      apply.disabled = false;
+      status.textContent = '';
+      feedback.className = 'status bad';
+      feedback.textContent = data.error || "Couldn't change the trade.";
+    }
+  };
+  box.append(
+    el('div', { class: 'teams' }, column(draft.from), column(draft.to)),
+    el('div', { class: 'row' }, apply, status),
+    el('div', { class: 'note', text: 'Tick the picks to go with the trade, then update it. The rules are checked again, and the text and the picture change to match. This replaces any changes made to the text.' }),
+  );
+  box.open = pickers.has(draft.id);
+  box.ontoggle = () => (box.open ? pickers.add(draft.id) : pickers.delete(draft.id));
+  return box;
+}
+
+function reviewCard(draft) {
+  const card = el('div', { class: 'card' });
+  card.append(el('div', { class: 'title', text: `${draft.player}: ${draft.from} → ${draft.to}` }), source(draft));
+  if (draft.summary) card.append(el('div', { class: 'meta', text: `Rumor: ${draft.summary}` }));
+
+  const feedback = el('div', { class: 'status', role: 'status' });
+  if (draft.stale) {
+    const warn = el('div', { class: 'warn', text: 'The league data has changed and this trade no longer works. ' });
+    const again = el('button', { text: 'Work it out again' });
+    again.onclick = async () => {
+      again.disabled = true;
+      const data = await call('/api/redo', { id: draft.id });
+      if (data.draft) replaceDraft(data.draft);
+      else {
+        again.disabled = false;
+        feedback.className = 'status bad';
+        feedback.textContent = data.error || 'No trade works now.';
+      }
+    };
+    warn.append(again);
+    card.append(warn);
+  }
+
+  const box = el('textarea', { value: draft.post, rows: Math.min(12, draft.post.split('\n').length + 1), spellcheck: true });
+  box.setAttribute('aria-label', `Post for ${draft.player} to ${draft.to}`);
+  const count = el('span', { class: 'count' });
+  const showCount = () => {
+    count.textContent = `${box.value.length} / ${LIMIT}`;
+    count.className = `count${box.value.length > LIMIT ? ' over' : ''}`;
+  };
+  showCount();
+  let saving;
+  box.oninput = () => {
+    showCount();
+    clearTimeout(saving);
+    // Kept as it is typed, a moment after the last key.
+    saving = setTimeout(() => call('/api/draft', { id: draft.id, post: box.value }).then((data) => {
+      if (data.draft) drafts = drafts.map((d) => (d.id === draft.id ? data.draft : d));
+    }), 500);
+  };
+  card.append(box);
+
+  const copy = el('button', { text: 'Copy' });
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(box.value);
+      copy.textContent = 'Copied';
+    } catch {
+      box.select();
+      copy.textContent = 'Select and copy';
+    }
+    setTimeout(() => (copy.textContent = 'Copy'), 1500);
+  };
+  const open = el('a', { class: 'button main', text: 'Open in X', target: '_blank', rel: 'noopener noreferrer' });
+  // The address is made when it is pressed, from the text as it stands then.
+  open.onclick = () => (open.href = `https://x.com/intent/post?text=${encodeURIComponent(box.value)}`);
+  open.href = `https://x.com/intent/post?text=${encodeURIComponent(box.value)}`;
+  const posted = el('button', { text: 'Mark as posted' });
+  posted.onclick = async () => {
+    clearTimeout(saving);
+    await change(draft.id, { status: 'used', post: box.value });
+    // Shown straight away: the next step is there, giving its address and replying under it.
+    $('usedBox').open = true;
+    $(`at-${draft.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const discard = el('button', { class: 'quiet', text: 'Discard' });
+  discard.onclick = () => change(draft.id, { status: 'discarded' });
+  const row = el('div', { class: 'row' }, open, copy, posted, discard);
+  if (draft.post !== draft.written) {
+    const undo = el('button', { class: 'quiet', text: 'Undo my changes' });
+    undo.onclick = () => change(draft.id, { post: draft.written });
+    row.append(undo);
+  }
+  row.append(count);
+  card.append(row);
+
+  card.append(pictureBlock(draft), packagesBlock(draft, feedback), picksBlock(draft, feedback));
+  if (notices.has(draft.id)) {
+    feedback.textContent = notices.get(draft.id);
+    notices.delete(draft.id);
+  }
+  card.append(feedback);
+  return card;
+}
+
+// ---- A post that is up, and the replies under it ----
+function postedCard(draft) {
+  const card = el('div', { class: 'card done' });
+  const feedback = el('div', { class: 'status', role: 'status' });
+  card.append(el('div', { class: 'title', text: `${draft.player}: ${draft.from} → ${draft.to}` }), source(draft), el('pre', { text: draft.post }));
+
+  // Where it went up: needed for a reply to go under it.
+  const address = el('input', { type: 'url', value: draft.postedAt || '', placeholder: 'https://x.com/yourname/status/…', id: `at-${draft.id}` });
+  const keep = el('button', { text: draft.postedAt ? 'Change' : 'Save' });
+  const saveAddress = async () => {
+    if (address.value.trim() === (draft.postedAt || '')) return;
+    keep.disabled = true;
+    const data = await call('/api/draft', { id: draft.id, postedAt: address.value });
+    keep.disabled = false;
+    if (data.draft) replaceDraft(data.draft);
+    else {
+      feedback.className = 'status bad';
+      feedback.textContent = data.error || "Couldn't save that.";
+    }
+  };
+  keep.onclick = saveAddress;
+  address.onkeydown = (event) => {
+    if (event.key === 'Enter') saveAddress();
+  };
+  const line = el('div', { class: 'row' }, address, keep);
+  if (draft.postedAt && draft.postId) line.append(el('a', { class: 'button', href: draft.postedAt, target: '_blank', rel: 'noopener noreferrer', text: 'Open it' }));
+  card.append(el('div', { class: 'field' }, el('label', { htmlFor: `at-${draft.id}`, text: "The post's address on X, once it is up" }), line));
+
+  const replies = (draft.replies || []).filter((reply) => reply.works || reply.replied);
+  if (replies.length > 0) {
+    const done = replies.filter((reply) => reply.replied).length;
+    card.append(el('h3', { text: `Reply with another package${done ? ` (${done} of ${replies.length} done)` : ''}` }));
+    if (!draft.postId) card.append(el('div', { class: 'note', text: "Save the post's address above first: a reply needs to know what it goes under." }));
+    const rows = replies.map((reply, index) => {
+      const actions = el('div', { class: 'row' });
+      const copyText = el('button', { class: 'quiet', text: 'Copy text' });
+      copyText.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(reply.text);
+          copyText.textContent = 'Copied';
+        } catch {
+          copyText.textContent = "Couldn't copy";
+        }
+        setTimeout(() => (copyText.textContent = 'Copy text'), 1500);
+      };
+      const picture = el('button', { class: 'quiet', text: 'Copy picture' });
+      picture.onclick = async () => {
+        try {
+          const canvas = drawCard(reply.card);
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(canvas) })]);
+          picture.textContent = 'Copied';
+        } catch {
+          picture.textContent = "Couldn't copy";
+        }
+        setTimeout(() => (picture.textContent = 'Copy picture'), 1800);
+      };
+      const mark = (replied) => call('/api/replied', { id: draft.id, way: reply.way, replied }).then((data) => data.draft && replaceDraft(data.draft));
+      if (reply.replied) {
+        const undo = el('button', { class: 'quiet', text: 'Not yet' });
+        undo.setAttribute('aria-label', `Package ${index + 1} has not been replied with after all`);
+        undo.onclick = () => mark(false);
+        actions.append(el('span', { class: 'replied', text: 'Replied' }), undo);
+      } else {
+        const go = el('a', { class: 'button main', text: 'Reply with this', target: '_blank', rel: 'noopener noreferrer' });
+        if (draft.postId) {
+          // X's own compose page, set to answer the post, with the text filled in.
+          go.href = `https://x.com/intent/post?in_reply_to=${encodeURIComponent(draft.postId)}&text=${encodeURIComponent(reply.text)}`;
+          // Counted as done when it is opened; "Not yet" takes that back if it wasn't posted.
+          go.onclick = () => setTimeout(() => mark(true), 300);
+        } else {
+          go.removeAttribute('target');
+          go.setAttribute('aria-disabled', 'true');
+          go.style.opacity = '.45';
+          go.style.cursor = 'default';
+          go.title = "Save the post's address first";
+        }
+        actions.className = 'stack';
+        actions.append(go, el('div', { class: 'row' }, picture, copyText));
+      }
+      return el('tr', reply.replied ? { class: 'current' } : {},
+        el('td', { class: 'num', text: String(index + 1) }),
+        el('td', {}, people(reply.back, 'Nobody: there is room to take him')),
+        el('td', {}, people(reply.along, '—')),
+        el('td', { class: 'act' }, actions),
+      );
+    });
+    card.append(el('div', { class: 'scroll' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('th', { text: '#' }), el('th', { text: `${draft.to} send back` }), el('th', { text: `${draft.from} also send` }), el('th', {}))),
+      el('tbody', {}, ...rows),
+    )));
+    card.append(el('div', { class: 'note', text: 'Each reply opens in X with its text written. Paste the picture in there, then post it. One package to a reply.' }));
+  }
+
+  const back = el('button', { class: 'quiet', text: 'Put back' });
+  back.onclick = () => change(draft.id, { status: 'new' });
+  card.append(el('div', { class: 'row' }, back), feedback);
+  return card;
+}
+
+function doneCard(draft) {
+  const card = el('div', { class: 'card done' });
+  const back = el('button', { class: 'quiet', text: 'Put back' });
+  back.onclick = () => change(draft.id, { status: 'new' });
+  card.append(
+    el('div', { class: 'title', text: `${draft.player}: ${draft.from} → ${draft.to}` }),
+    source(draft),
+    el('pre', { text: draft.post }),
+    el('div', { class: 'row' }, back),
+  );
+  return card;
+}
+
+function render() {
+  const of = (status) => drafts.filter((d) => d.status === status);
+  const fill = (id, list, make, empty) => {
+    const box = $(id);
+    box.replaceChildren(...(list.length ? list.map(make) : [el('div', { class: 'empty', text: empty })]));
+  };
+  fill('new', of('new'), reviewCard, 'Nothing waiting. Paste a scan above to draft some.');
+  fill('used', of('used'), postedCard, 'None yet.');
+  fill('discarded', of('discarded'), doneCard, 'None.');
+  $('newHeading').textContent = `To review (${of('new').length})`;
+  $('usedHeading').textContent = `Posted (${of('used').length})`;
+  $('discardedHeading').textContent = `Discarded (${of('discarded').length})`;
+}
+
+$('clear').onclick = () => {
+  $('answer').value = '';
+  $('scanStatus').textContent = '';
+};
+
+$('scan').onclick = async () => {
+  const status = $('scanStatus');
+  const text = $('answer').value;
+  if (!text.trim()) {
+    status.className = 'status bad';
+    status.textContent = 'Paste the answer first.';
+    return;
+  }
+  $('scan').disabled = true;
+  status.className = 'status';
+  status.textContent = 'Working out trades…';
+  const data = await call('/api/scan', { text });
+  $('scan').disabled = false;
+  if (data.error) {
+    status.className = 'status bad';
+    status.textContent = data.error;
+    return;
+  }
+  drafts = data.drafts;
+  render();
+  const parts = [`${data.rumors} rumor${data.rumors === 1 ? '' : 's'} read`, `${data.added} drafted`];
+  if (data.repeats) parts.push(`${data.repeats} already drafted this week`);
+  status.replaceChildren(`${parts.join(', ')}.`);
+  if (data.skipped.length) {
+    status.append(' Left out:', el('ul', {}, ...data.skipped.map((why) => el('li', { text: why }))));
+  }
+  if (data.added) $('answer').value = '';
+};
+
+call('/api/queue').then((data) => {
+  drafts = data.drafts || [];
+  render();
+});
+</script>
+</body>
+</html>
