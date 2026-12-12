@@ -141,7 +141,11 @@ function release(played = true): void {
 export function stopSpeaking(): void {
   turn++;
   release();
-  Speech.stop();
+  try {
+    Speech.stop();
+  } catch {
+    // Some browsers, such as the one inside another app, have no voice of their own to stop.
+  }
   setSpeaking(false);
 }
 
@@ -190,14 +194,19 @@ function sayOnDevice(text: string, tone: (typeof VOICE_TONES)[number], kind: Voi
   const over = () => {
     if (mine === turn) setSpeaking(false);
   };
-  Speech.speak(text, {
-    language: 'en-US',
-    rate: tone.rate,
-    pitch: tone.pitch * standIn,
-    onDone: over,
-    onStopped: over,
-    onError: over,
-  });
+  try {
+    Speech.speak(text, {
+      language: 'en-US',
+      rate: tone.rate,
+      pitch: tone.pitch * standIn,
+      onDone: over,
+      onStopped: over,
+      onError: over,
+    });
+  } catch {
+    // No voice on this device at all: the reply stays on screen only.
+    over();
+  }
 }
 
 /** Speaks `text` in the chosen voice and tone, cutting off anything still being said. */
